@@ -3,11 +3,14 @@ from __future__ import annotations
 import argparse
 import json
 from contextlib import closing
+from pathlib import Path
 
 from .benchmark import run_benchmark
 from .reference import TASKS, run_agent_task
 from .reference_agent import run_reference_agent
 from .stdio import PROTOCOL, StdioAgent
+from .workflow import WorkflowPack, compare_reports, run_workflow_suite
+from .workflow.pack import read_json
 
 
 def _add_agent_options(parser: argparse.ArgumentParser) -> None:
@@ -37,7 +40,32 @@ def main() -> None:
     suite_parser.add_argument("--seed", type=int, default=0)
     _add_agent_options(suite_parser)
 
+    workflow = subparsers.add_parser("workflow", help="Validate, run and compare declarative workflow packs")
+    workflow_commands = workflow.add_subparsers(dest="workflow_command", required=True)
+    validate = workflow_commands.add_parser("validate", help="Validate a pack and list its tasks")
+    validate.add_argument("--pack", type=Path, help="Path to a workflow pack JSON file")
+    workflow_suite = workflow_commands.add_parser("suite", help="Run an agent against a workflow pack")
+    workflow_suite.add_argument("--pack", type=Path, help="Path to a workflow pack JSON file")
+    workflow_suite.add_argument("--task", dest="task_ids", nargs="+")
+    workflow_suite.add_argument("--trials", type=int, default=1)
+    workflow_suite.add_argument("--seed", type=int, default=0)
+    workflow_suite.add_argument("--agent-command", required=True, metavar="EXECUTABLE")
+    workflow_suite.add_argument("--agent-arg", action="append", default=[])
+    workflow_suite.add_argument("--timeout", type=float)
+    workflow_suite.add_argument("--max-tool-calls", type=int)
+    workflow_suite.add_argument("--agent-id", help="Agent revision to record")
+    gate = workflow_commands.add_parser("gate", help="Reject regressions against a saved baseline")
+    gate.add_argument("baseline", type=Path)
+    gate.add_argument("candidate", type=Path)
+    gate.add_argument("--min-pass-rate", type=float, default=1.0)
+
     args = parser.parse_args()
+    if args.command == "workflow":
+        try:
+            _run_workflow_command(args)
+        except (OSError, TypeError, ValueError) as exc:
+            parser.error(str(exc))
+        return
 
     if args.command == "list":
         for task_id, task in TASKS.items():
@@ -46,11 +74,7 @@ def main() -> None:
 
     try:
         if args.agent_command is not None:
-            agent = StdioAgent(
-                (args.agent_command, *args.agent_arg),
-                timeout_seconds=60.0 if args.timeout is None else args.timeout,
-                max_tool_calls=40 if args.max_tool_calls is None else args.max_tool_calls,
-            )
+            agent = _stdio_agent(args)
             model, provider = args.model, args.provider
             adapter_version = args.adapter_version or PROTOCOL
         else:
@@ -86,6 +110,48 @@ def main() -> None:
         raise SystemExit(2)
     if not passed:
         raise SystemExit(1)
+
+
+def _stdio_agent(args: argparse.Namespace) -> StdioAgent:
+    return StdioAgent(
+        (args.agent_command, *args.agent_arg),
+        timeout_seconds=60.0 if args.timeout is None else args.timeout,
+        max_tool_calls=40 if args.max_tool_calls is None else args.max_tool_calls,
+    )
+
+
+def _run_workflow_command(args: argparse.Namespace) -> None:
+    if args.workflow_command == "gate":
+        output = compare_reports(
+            read_json(args.baseline.read_text(encoding="utf-8")),
+            read_json(args.candidate.read_text(encoding="utf-8")),
+            min_pass_rate=args.min_pass_rate,
+        )
+        status = 0 if output["passed"] else 1
+    else:
+        pack = WorkflowPack.load(args.pack)
+        if args.workflow_command == "validate":
+            output = {
+                "pack": pack.identity,
+                "tasks": [
+                    {"id": task["id"], "title": task["title"], "critical": task["critical"]}
+                    for task in pack.tasks.values()
+                ],
+            }
+            status = 0
+        else:
+            output = run_workflow_suite(
+                pack, _stdio_agent(args), task_ids=args.task_ids, trials=args.trials,
+                seed=args.seed, agent_id=args.agent_id,
+            )
+            summary = output["summary"]
+            if summary["infrastructure_errors"]:
+                status = 2
+            else:
+                status = 0 if summary["passed_runs"] == summary["total_runs"] else 1
+    print(json.dumps(output, ensure_ascii=False, indent=2))
+    if status:
+        raise SystemExit(status)
 
 
 if __name__ == "__main__":

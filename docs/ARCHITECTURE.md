@@ -43,3 +43,12 @@
 ## Intended future boundary
 
 Agent adapters call domain operations through `PaymentReconciliationTools`. They do not receive unrestricted SQL or mutate database tables directly. MCP is an adapter, not the domain model or authorization source.
+
+## Declarative workflow packs
+
+The workflow runner owns versioned JSON packs, isolated in-memory state,
+evaluation by task, and the paired report gate. Its tool facade shares the
+existing JSON Lines transport with the payment benchmark. Python adapters
+can invoke the same runner directly. The HTTPS bridge translates each
+stdio event into a turn request to an existing service. See
+[workflow pack authoring and CI](WORKFLOW_PLATFORM.md).

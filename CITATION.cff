@@ -3,7 +3,7 @@ message: "If you use this benchmark, please cite the repository and the specific
 title: "VN-SME-Bench"
 authors:
   - name: "VN-SME-Bench contributors"
-version: 0.3.1
+version: 0.4.0
 date-released: 2026-12-01
 type: software
 abstract: "A deterministic benchmark foundation for evaluating AI agents on Vietnamese SME operating workflows."

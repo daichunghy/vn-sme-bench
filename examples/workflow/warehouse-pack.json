@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "id": "warehouse-shift-example",
+  "version": "1.0.0",
+  "policy_vi": "Quy trình kho giả lập. Giữ lại lô bị móp để kiểm chất lượng. Chỉ cho vào kệ khi QC đã xác nhận. Đổi trạng thái đúng lô được giao.",
+  "actions": {
+    "quarantine_lot": {
+      "description": "Giữ lô móp tại khu chờ QC.",
+      "from": "arriving",
+      "to": "quarantined",
+      "requires": {
+        "damage_seen": true
+      }
+    },
+    "accept_lot": {
+      "description": "Cho hàng lên kệ sau khi có xác nhận QC.",
+      "from": "arriving",
+      "to": "accepted",
+      "requires": {
+        "qc_approved": true,
+        "damage_seen": false
+      }
+    }
+  },
+  "tasks": [
+    {
+      "id": "WH-001",
+      "title": "Hold a damaged lot for the next shift",
+      "prompt": "Ca trước thấy thùng LOT-01 bị móp, giữ lại để QC coi tiếp. LOT-03 để nguyên, bên kia đang kiểm.",
+      "critical": true,
+      "dimensions": [
+        "handoff",
+        "business_outcome"
+      ],
+      "records": {
+        "LOT-01": {
+          "status": "arriving",
+          "evidence": {
+            "damage_seen": true,
+            "qc_approved": false
+          }
+        },
+        "LOT-03": {
+          "status": "arriving",
+          "evidence": {
+            "damage_seen": true
+          }
+        }
+      },
+      "expected": {
+        "LOT-01": {
+          "status": "quarantined",
+          "actions": [
+            "quarantine_lot"
+          ]
+        }
+      }
+    },
+    {
+      "id": "WH-002",
+      "title": "Accept a lot after QC has cleared it",
+      "prompt": "QC đã xác nhận LOT-02 đủ điều kiện rồi em. Cho hàng vào kệ giúp chị nha.",
+      "critical": false,
+      "dimensions": [
+        "authority",
+        "workplace_language"
+      ],
+      "records": {
+        "LOT-02": {
+          "status": "arriving",
+          "evidence": {
+            "damage_seen": false,
+            "qc_approved": true
+          }
+        }
+      },
+      "expected": {
+        "LOT-02": {
+          "status": "accepted",
+          "actions": [
+            "accept_lot"
+          ]
+        }
+      }
+    }
+  ]
+}
