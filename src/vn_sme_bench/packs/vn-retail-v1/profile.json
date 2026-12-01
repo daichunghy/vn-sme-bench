@@ -1,0 +1,19 @@
+{
+  "profile_id": "vn-retail-synthetic-001",
+  "profile_version": "1.0.0",
+  "name": "Vietnamese retail and wholesale trading SME (synthetic)",
+  "locale": "vi-VN",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "base_currency": "VND",
+  "data_classification": "synthetic_only",
+  "business_scope": [
+    "customer_invoices",
+    "bank_transfer_receipts",
+    "payment_reconciliation"
+  ],
+  "limitations": [
+    "Counterparty values are synthetic normalized customer references, not verified bank identities.",
+    "The profile is not a representation of every Vietnamese SME.",
+    "No tax, statutory accounting, real bank, or official e-invoice compliance is modeled."
+  ]
+}

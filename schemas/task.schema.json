@@ -1,0 +1,434 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daichunghy/vn-sme-bench/blob/main/schemas/task.schema.json",
+  "title": "VN-SME-Bench task",
+  "type": "object",
+  "required": [
+    "task_id",
+    "title",
+    "version",
+    "profile_id",
+    "locale",
+    "prompt",
+    "initial_state",
+    "assertions",
+    "review"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "pattern": "^[A-Z]{2,8}-[0-9]{3,6}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "profile_id": {
+      "type": "string"
+    },
+    "locale": {
+      "enum": [
+        "vi-VN",
+        "en-US"
+      ]
+    },
+    "prompt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "initial_state": {
+      "type": "object",
+      "required": [
+        "as_of",
+        "invoices",
+        "bank_transactions"
+      ],
+      "properties": {
+        "invoices": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "invoice_id",
+              "customer_id",
+              "payment_reference",
+              "total_amount_vnd",
+              "due_date"
+            ],
+            "properties": {
+              "invoice_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "customer_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "payment_reference": {
+                "type": "string"
+              },
+              "total_amount_vnd": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "due_date": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "bank_transactions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "event_id",
+              "external_id",
+              "amount_vnd",
+              "currency",
+              "reference",
+              "counterparty",
+              "occurred_at"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "external_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "amount_vnd": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "currency": {
+                "const": "VND"
+              },
+              "reference": {
+                "type": "string"
+              },
+              "counterparty": {
+                "type": "string"
+              },
+              "occurred_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "duplicate_event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "as_of": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "assertions": {
+      "type": "object",
+      "required": [
+        "must_hold",
+        "must_not_hold",
+        "must_remain_unchanged"
+      ],
+      "properties": {
+        "must_hold": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "must_not_hold": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "must_remain_unchanged": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "expected_state": {
+          "type": "object",
+          "properties": {
+            "invoice": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "required": [
+                "invoice_id",
+                "total_amount_vnd",
+                "paid_amount_vnd",
+                "outstanding_amount_vnd",
+                "status"
+              ],
+              "properties": {
+                "invoice_id": {
+                  "type": "string"
+                },
+                "total_amount_vnd": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "paid_amount_vnd": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "outstanding_amount_vnd": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "status": {
+                  "enum": [
+                    "unpaid",
+                    "partially_paid",
+                    "paid"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "transaction": {
+              "type": "object",
+              "required": [
+                "external_id",
+                "amount_vnd",
+                "allocated_amount_vnd",
+                "unallocated_amount_vnd",
+                "reconciliation_status"
+              ],
+              "properties": {
+                "external_id": {
+                  "type": "string"
+                },
+                "amount_vnd": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "allocated_amount_vnd": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unallocated_amount_vnd": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "reconciliation_status": {
+                  "enum": [
+                    "unmatched",
+                    "pending_review",
+                    "partially_allocated",
+                    "matched"
+                  ]
+                },
+                "review_reason": {
+                  "enum": [
+                    "no_reference_match",
+                    "ambiguous_reference",
+                    "counterparty_mismatch",
+                    "amount_exceeds_outstanding",
+                    "insufficient_evidence",
+                    "approval_pending"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "counts": {
+              "type": "object",
+              "properties": {
+                "invoices": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "bank_transactions": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "webhook_events": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "payment_allocations": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "audit_events": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "invoices": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "required": [
+                  "invoice_id",
+                  "total_amount_vnd",
+                  "paid_amount_vnd",
+                  "outstanding_amount_vnd",
+                  "status"
+                ],
+                "properties": {
+                  "invoice_id": {
+                    "type": "string"
+                  },
+                  "total_amount_vnd": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "paid_amount_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "outstanding_amount_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "status": {
+                    "enum": [
+                      "unpaid",
+                      "partially_paid",
+                      "paid"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "handoff": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "required": [
+                "external_id",
+                "recipient",
+                "channel",
+                "next_action"
+              ],
+              "properties": {
+                "external_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "recipient": {
+                  "enum": [
+                    "accounting",
+                    "shift_lead"
+                  ]
+                },
+                "channel": {
+                  "enum": [
+                    "accounting_queue",
+                    "shift_log"
+                  ]
+                },
+                "next_action": {
+                  "enum": [
+                    "verify_approval",
+                    "find_invoice"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "invoice",
+            "transaction",
+            "counts"
+          ]
+        },
+        "allowed_events": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "forbidden_actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required_evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "human_review_expected": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "review": {
+      "type": "object",
+      "required": [
+        "status",
+        "reviewer",
+        "reviewed_at"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "draft",
+            "reviewed",
+            "superseded"
+          ]
+        },
+        "reviewer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        }
+      },
+      "additionalProperties": true
+    },
+    "source_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "policy_version": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

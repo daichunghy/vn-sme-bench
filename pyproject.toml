@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vn-sme-bench"
+version = "0.3.1"
+description = "A deterministic benchmark foundation for Vietnamese SME operating workflows."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+authors = [{ name = "VN-SME-Bench contributors" }]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["jsonschema>=4.23,<5"]
+
+[project.scripts]
+vn-sme-bench = "vn_sme_bench.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+vn_sme_bench = ["packs/vn-retail-v1/profile.json", "packs/vn-retail-v1/tasks/*.json", "packs/vn-retail-v1/policies/*.json"]

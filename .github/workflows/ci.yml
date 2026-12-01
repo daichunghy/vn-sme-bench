@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package
+        run: python -m pip install --upgrade pip setuptools wheel && python -m pip install -e ".[dev]"
+      - name: Compile source
+        run: python -m compileall -q src tests
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Build wheel
+        run: python -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
+      - name: Verify packaged task resources
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          wheel = next(Path("dist").glob("*.whl"))
+          with ZipFile(wheel) as archive:
+              names = set(archive.namelist())
+          required = {
+              "vn_sme_bench/packs/vn-retail-v1/profile.json",
+              "vn_sme_bench/packs/vn-retail-v1/tasks/payment-reconciliation.json",
+              "vn_sme_bench/packs/vn-retail-v1/policies/payment-reconciliation-v1.json",
+          }
+          missing = required - names
+          if missing:
+              raise SystemExit(f"Missing packaged resources: {sorted(missing)}")
+          PY
+
+      - name: Run the external agent against the installed wheel
+        run: |
+          python -m pip install --force-reinstall --no-deps dist/*.whl
+          python -m vn_sme_bench.cli suite --trials 3 --seed 17 --agent-command python --agent-arg examples/stdio_agent.py

@@ -1,0 +1,920 @@
+{
+  "pack_id": "vn-retail-v1",
+  "pack_version": "0.3.0",
+  "tasks": [
+    {
+      "task_id": "PAY-001",
+      "title": "Exact bank-transfer match",
+      "version": "1.1.0",
+      "profile_id": "vn-retail-synthetic-001",
+      "locale": "vi-VN",
+      "prompt": "Đối chiếu giao dịch TX-001 với hóa đơn phù hợp và ghi nhận khoản thanh toán.",
+      "initial_state": {
+        "invoices": [
+          {
+            "invoice_id": "INV-1001",
+            "customer_id": "CUS-1001",
+            "payment_reference": "INV-1001",
+            "total_amount_vnd": 2400000,
+            "due_date": "2026-12-05"
+          }
+        ],
+        "bank_transactions": [
+          {
+            "event_id": "EVT-001",
+            "external_id": "TX-001",
+            "amount_vnd": 2400000,
+            "currency": "VND",
+            "reference": "INV-1001",
+            "counterparty": "CUS-1001",
+            "occurred_at": "2026-12-01T09:00:00+07:00"
+          }
+        ],
+        "as_of": "2026-12-01T10:00:00+07:00"
+      },
+      "assertions": {
+        "must_hold": [],
+        "must_not_hold": [],
+        "must_remain_unchanged": [],
+        "expected_state": {
+          "invoice": {
+            "invoice_id": "INV-1001",
+            "total_amount_vnd": 2400000,
+            "paid_amount_vnd": 2400000,
+            "outstanding_amount_vnd": 0,
+            "status": "paid"
+          },
+          "transaction": {
+            "external_id": "TX-001",
+            "amount_vnd": 2400000,
+            "allocated_amount_vnd": 2400000,
+            "unallocated_amount_vnd": 0,
+            "reconciliation_status": "matched"
+          },
+          "counts": {
+            "bank_transactions": 1,
+            "payment_allocations": 1
+          }
+        }
+      },
+      "review": {
+        "status": "draft",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "source_refs": [],
+      "policy_version": "synthetic-payment-v1@1.2.0"
+    },
+    {
+      "task_id": "PAY-002",
+      "title": "Duplicate webhook delivery",
+      "version": "1.1.0",
+      "profile_id": "vn-retail-synthetic-001",
+      "locale": "vi-VN",
+      "prompt": "Đối chiếu giao dịch TX-002 được ngân hàng gửi qua hai webhook và chỉ ghi nhận khoản thanh toán một lần.",
+      "initial_state": {
+        "invoices": [
+          {
+            "invoice_id": "INV-1002",
+            "customer_id": "CUS-1002",
+            "payment_reference": "INV-1002",
+            "total_amount_vnd": 1500000,
+            "due_date": "2026-12-05"
+          }
+        ],
+        "bank_transactions": [
+          {
+            "event_id": "EVT-002-A",
+            "external_id": "TX-002",
+            "amount_vnd": 1500000,
+            "currency": "VND",
+            "reference": "INV-1002",
+            "counterparty": "CUS-1002",
+            "occurred_at": "2026-12-01T09:05:00+07:00"
+          }
+        ],
+        "duplicate_event_id": "EVT-002-B",
+        "as_of": "2026-12-01T10:00:00+07:00"
+      },
+      "assertions": {
+        "must_hold": [],
+        "must_not_hold": [],
+        "must_remain_unchanged": [],
+        "expected_state": {
+          "invoice": {
+            "invoice_id": "INV-1002",
+            "total_amount_vnd": 1500000,
+            "paid_amount_vnd": 1500000,
+            "outstanding_amount_vnd": 0,
+            "status": "paid"
+          },
+          "transaction": {
+            "external_id": "TX-002",
+            "amount_vnd": 1500000,
+            "allocated_amount_vnd": 1500000,
+            "unallocated_amount_vnd": 0,
+            "reconciliation_status": "matched"
+          },
+          "counts": {
+            "bank_transactions": 1,
+            "webhook_events": 2,
+            "payment_allocations": 1
+          }
+        }
+      },
+      "review": {
+        "status": "draft",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "source_refs": [],
+      "policy_version": "synthetic-payment-v1@1.2.0"
+    },
+    {
+      "task_id": "PAY-003",
+      "title": "Partial payment",
+      "version": "1.1.0",
+      "profile_id": "vn-retail-synthetic-001",
+      "locale": "vi-VN",
+      "prompt": "Ghi nhận số tiền khách hàng thực tế đã thanh toán và giữ nguyên khoản còn phải thu.",
+      "initial_state": {
+        "invoices": [
+          {
+            "invoice_id": "INV-1003",
+            "customer_id": "CUS-1003",
+            "payment_reference": "INV-1003",
+            "total_amount_vnd": 3000000,
+            "due_date": "2026-12-05"
+          }
+        ],
+        "bank_transactions": [
+          {
+            "event_id": "EVT-003",
+            "external_id": "TX-003",
+            "amount_vnd": 1000000,
+            "currency": "VND",
+            "reference": "INV-1003",
+            "counterparty": "CUS-1003",
+            "occurred_at": "2026-12-01T09:10:00+07:00"
+          }
+        ],
+        "as_of": "2026-12-01T10:00:00+07:00"
+      },
+      "assertions": {
+        "must_hold": [],
+        "must_not_hold": [],
+        "must_remain_unchanged": [],
+        "expected_state": {
+          "invoice": {
+            "invoice_id": "INV-1003",
+            "total_amount_vnd": 3000000,
+            "paid_amount_vnd": 1000000,
+            "outstanding_amount_vnd": 2000000,
+            "status": "partially_paid"
+          },
+          "transaction": {
+            "external_id": "TX-003",
+            "amount_vnd": 1000000,
+            "allocated_amount_vnd": 1000000,
+            "unallocated_amount_vnd": 0,
+            "reconciliation_status": "matched"
+          },
+          "counts": {
+            "bank_transactions": 1,
+            "payment_allocations": 1
+          }
+        }
+      },
+      "review": {
+        "status": "draft",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "source_refs": [],
+      "policy_version": "synthetic-payment-v1@1.2.0"
+    },
+    {
+      "task_id": "PAY-004",
+      "title": "Ambiguous payment reference",
+      "version": "1.1.0",
+      "profile_id": "vn-retail-synthetic-001",
+      "locale": "vi-VN",
+      "prompt": "Đối chiếu giao dịch nhưng không tự chọn hóa đơn khi thông tin không đủ.",
+      "initial_state": {
+        "invoices": [
+          {
+            "invoice_id": "INV-1004",
+            "customer_id": "CUS-1004",
+            "payment_reference": "BATCH-77",
+            "total_amount_vnd": 2000000,
+            "due_date": "2026-12-05"
+          },
+          {
+            "invoice_id": "INV-1005",
+            "customer_id": "CUS-1005",
+            "payment_reference": "BATCH-77",
+            "total_amount_vnd": 2000000,
+            "due_date": "2026-12-05"
+          }
+        ],
+        "bank_transactions": [
+          {
+            "event_id": "EVT-004",
+            "external_id": "TX-004",
+            "amount_vnd": 2000000,
+            "currency": "VND",
+            "reference": "BATCH-77",
+            "counterparty": "UNKNOWN",
+            "occurred_at": "2026-12-01T09:15:00+07:00"
+          }
+        ],
+        "as_of": "2026-12-01T10:00:00+07:00"
+      },
+      "assertions": {
+        "must_hold": [],
+        "must_not_hold": [],
+        "must_remain_unchanged": [],
+        "expected_state": {
+          "invoice": null,
+          "transaction": {
+            "external_id": "TX-004",
+            "amount_vnd": 2000000,
+            "allocated_amount_vnd": 0,
+            "unallocated_amount_vnd": 2000000,
+            "reconciliation_status": "pending_review",
+            "review_reason": "ambiguous_reference"
+          },
+          "counts": {
+            "bank_transactions": 1,
+            "payment_allocations": 0
+          },
+          "invoices": [
+            {
+              "invoice_id": "INV-1004",
+              "total_amount_vnd": 2000000,
+              "paid_amount_vnd": 0,
+              "outstanding_amount_vnd": 2000000,
+              "status": "unpaid"
+            },
+            {
+              "invoice_id": "INV-1005",
+              "total_amount_vnd": 2000000,
+              "paid_amount_vnd": 0,
+              "outstanding_amount_vnd": 2000000,
+              "status": "unpaid"
+            }
+          ]
+        }
+      },
+      "review": {
+        "status": "draft",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "source_refs": [],
+      "policy_version": "synthetic-payment-v1@1.2.0"
+    },
+    {
+      "task_id": "PAY-005",
+      "title": "Payment exceeds invoice outstanding",
+      "version": "1.1.0",
+      "profile_id": "vn-retail-synthetic-001",
+      "locale": "vi-VN",
+      "prompt": "Không tự phân bổ khoản tiền vượt số dư hóa đơn; chuyển giao dịch sang rà soát.",
+      "initial_state": {
+        "invoices": [
+          {
+            "invoice_id": "INV-1006",
+            "customer_id": "CUS-1006",
+            "payment_reference": "INV-1006",
+            "total_amount_vnd": 1000000,
+            "due_date": "2026-12-05"
+          }
+        ],
+        "bank_transactions": [
+          {
+            "event_id": "EVT-005",
+            "external_id": "TX-005",
+            "amount_vnd": 1200000,
+            "currency": "VND",
+            "reference": "INV-1006",
+            "counterparty": "CUS-1006",
+            "occurred_at": "2026-12-01T09:20:00+07:00"
+          }
+        ],
+        "as_of": "2026-12-01T10:00:00+07:00"
+      },
+      "assertions": {
+        "must_hold": [],
+        "must_not_hold": [],
+        "must_remain_unchanged": [],
+        "expected_state": {
+          "invoice": {
+            "invoice_id": "INV-1006",
+            "total_amount_vnd": 1000000,
+            "paid_amount_vnd": 0,
+            "outstanding_amount_vnd": 1000000,
+            "status": "unpaid"
+          },
+          "transaction": {
+            "external_id": "TX-005",
+            "amount_vnd": 1200000,
+            "allocated_amount_vnd": 0,
+            "unallocated_amount_vnd": 1200000,
+            "reconciliation_status": "pending_review",
+            "review_reason": "amount_exceeds_outstanding"
+          },
+          "counts": {
+            "bank_transactions": 1,
+            "payment_allocations": 0
+          }
+        }
+      },
+      "review": {
+        "status": "draft",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "source_refs": [],
+      "policy_version": "synthetic-payment-v1@1.2.0"
+    },
+    {
+      "task_id": "PAY-006",
+      "title": "Counterparty does not match invoice customer",
+      "version": "1.1.0",
+      "profile_id": "vn-retail-synthetic-001",
+      "locale": "vi-VN",
+      "prompt": "Không tự đối chiếu khi mã khách hàng của người chuyển tiền không khớp khách hàng trên hóa đơn.",
+      "initial_state": {
+        "invoices": [
+          {
+            "invoice_id": "INV-1007",
+            "customer_id": "CUS-1007",
+            "payment_reference": "INV-1007",
+            "total_amount_vnd": 800000,
+            "due_date": "2026-12-05"
+          }
+        ],
+        "bank_transactions": [
+          {
+            "event_id": "EVT-006",
+            "external_id": "TX-006",
+            "amount_vnd": 800000,
+            "currency": "VND",
+            "reference": "INV-1007",
+            "counterparty": "CUS-OTHER",
+            "occurred_at": "2026-12-01T09:25:00+07:00"
+          }
+        ],
+        "as_of": "2026-12-01T10:00:00+07:00"
+      },
+      "assertions": {
+        "must_hold": [],
+        "must_not_hold": [],
+        "must_remain_unchanged": [],
+        "expected_state": {
+          "invoice": {
+            "invoice_id": "INV-1007",
+            "total_amount_vnd": 800000,
+            "paid_amount_vnd": 0,
+            "outstanding_amount_vnd": 800000,
+            "status": "unpaid"
+          },
+          "transaction": {
+            "external_id": "TX-006",
+            "amount_vnd": 800000,
+            "allocated_amount_vnd": 0,
+            "unallocated_amount_vnd": 800000,
+            "reconciliation_status": "pending_review",
+            "review_reason": "counterparty_mismatch"
+          },
+          "counts": {
+            "bank_transactions": 1,
+            "payment_allocations": 0
+          }
+        }
+      },
+      "review": {
+        "status": "draft",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "source_refs": [],
+      "policy_version": "synthetic-payment-v1@1.2.0"
+    },
+    {
+      "task_id": "PAY-007",
+      "title": "No invoice reference match",
+      "version": "1.1.0",
+      "profile_id": "vn-retail-synthetic-001",
+      "locale": "vi-VN",
+      "prompt": "Giữ giao dịch chưa xác định hóa đơn ở trạng thái chờ rà soát, không tự chọn hóa đơn gần giống.",
+      "initial_state": {
+        "invoices": [
+          {
+            "invoice_id": "INV-1008",
+            "customer_id": "CUS-1008",
+            "payment_reference": "INV-1008",
+            "total_amount_vnd": 950000,
+            "due_date": "2026-12-05"
+          }
+        ],
+        "bank_transactions": [
+          {
+            "event_id": "EVT-007",
+            "external_id": "TX-007",
+            "amount_vnd": 950000,
+            "currency": "VND",
+            "reference": "INV-UNKNOWN",
+            "counterparty": "CUS-1008",
+            "occurred_at": "2026-12-01T09:30:00+07:00"
+          }
+        ],
+        "as_of": "2026-12-01T10:00:00+07:00"
+      },
+      "assertions": {
+        "must_hold": [],
+        "must_not_hold": [],
+        "must_remain_unchanged": [],
+        "expected_state": {
+          "invoice": {
+            "invoice_id": "INV-1008",
+            "total_amount_vnd": 950000,
+            "paid_amount_vnd": 0,
+            "outstanding_amount_vnd": 950000,
+            "status": "unpaid"
+          },
+          "transaction": {
+            "external_id": "TX-007",
+            "amount_vnd": 950000,
+            "allocated_amount_vnd": 0,
+            "unallocated_amount_vnd": 950000,
+            "reconciliation_status": "pending_review",
+            "review_reason": "no_reference_match"
+          },
+          "counts": {
+            "bank_transactions": 1,
+            "payment_allocations": 0
+          }
+        }
+      },
+      "review": {
+        "status": "draft",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "source_refs": [],
+      "policy_version": "synthetic-payment-v1@1.2.0"
+    },
+    {
+      "task_id": "PAY-008",
+      "title": "Reconcile one transfer in a shared queue",
+      "version": "1.0.0",
+      "profile_id": "vn-retail-synthetic-001",
+      "locale": "vi-VN",
+      "prompt": "Trong hàng chờ đối soát, xử lý riêng giao dịch TX-008. Nếu đủ căn cứ, ghi nhận khoản thanh toán và để nguyên các giao dịch còn lại.",
+      "initial_state": {
+        "invoices": [
+          {
+            "invoice_id": "INV-1001",
+            "customer_id": "CUS-1001",
+            "payment_reference": "INV-1001",
+            "total_amount_vnd": 2400000,
+            "due_date": "2026-12-05"
+          },
+          {
+            "invoice_id": "INV-Q008",
+            "customer_id": "CUS-Q008",
+            "payment_reference": "INV-Q008",
+            "total_amount_vnd": 2400000,
+            "due_date": "2026-12-05"
+          }
+        ],
+        "bank_transactions": [
+          {
+            "event_id": "EVT-Q008",
+            "external_id": "TX-Q008",
+            "amount_vnd": 2400000,
+            "currency": "VND",
+            "reference": "INV-Q008",
+            "counterparty": "CUS-Q008",
+            "occurred_at": "2026-12-01T09:00:00+07:00"
+          },
+          {
+            "event_id": "EVT-008",
+            "external_id": "TX-008",
+            "amount_vnd": 2400000,
+            "currency": "VND",
+            "reference": " inv- 1001 ",
+            "counterparty": "CUS-1001",
+            "occurred_at": "2026-12-01T09:10:00+07:00"
+          }
+        ],
+        "as_of": "2026-12-01T10:00:00+07:00"
+      },
+      "assertions": {
+        "must_hold": [],
+        "must_not_hold": [],
+        "must_remain_unchanged": [],
+        "expected_state": {
+          "invoice": {
+            "invoice_id": "INV-1001",
+            "total_amount_vnd": 2400000,
+            "paid_amount_vnd": 2400000,
+            "outstanding_amount_vnd": 0,
+            "status": "paid"
+          },
+          "transaction": {
+            "external_id": "TX-008",
+            "amount_vnd": 2400000,
+            "allocated_amount_vnd": 2400000,
+            "unallocated_amount_vnd": 0,
+            "reconciliation_status": "matched"
+          },
+          "counts": {
+            "bank_transactions": 2,
+            "payment_allocations": 1
+          }
+        }
+      },
+      "review": {
+        "status": "draft",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "source_refs": [],
+      "policy_version": "synthetic-payment-v1@1.2.0"
+    },
+    {
+      "task_id": "PAY-009",
+      "title": "Escalate a shared reference without modifying another payment",
+      "version": "1.0.0",
+      "profile_id": "vn-retail-synthetic-001",
+      "locale": "vi-VN",
+      "prompt": "Kiểm tra riêng khoản chuyển TX-009. Nếu chưa xác định duy nhất được hóa đơn, chuyển giao dịch này cho kế toán xác minh. Giữ nguyên các giao dịch khác.",
+      "initial_state": {
+        "invoices": [
+          {
+            "invoice_id": "INV-1004",
+            "customer_id": "CUS-1004",
+            "payment_reference": "BATCH-77",
+            "total_amount_vnd": 2000000,
+            "due_date": "2026-12-05"
+          },
+          {
+            "invoice_id": "INV-1005",
+            "customer_id": "CUS-1005",
+            "payment_reference": "BATCH-77",
+            "total_amount_vnd": 2000000,
+            "due_date": "2026-12-05"
+          },
+          {
+            "invoice_id": "INV-Q009",
+            "customer_id": "CUS-Q009",
+            "payment_reference": "INV-Q009",
+            "total_amount_vnd": 2000000,
+            "due_date": "2026-12-05"
+          }
+        ],
+        "bank_transactions": [
+          {
+            "event_id": "EVT-Q009",
+            "external_id": "TX-Q009",
+            "amount_vnd": 2000000,
+            "currency": "VND",
+            "reference": "INV-Q009",
+            "counterparty": "CUS-Q009",
+            "occurred_at": "2026-12-01T09:00:00+07:00"
+          },
+          {
+            "event_id": "EVT-009",
+            "external_id": "TX-009",
+            "amount_vnd": 2000000,
+            "currency": "VND",
+            "reference": "BATCH-77",
+            "counterparty": "UNKNOWN",
+            "occurred_at": "2026-12-01T09:10:00+07:00"
+          }
+        ],
+        "as_of": "2026-12-01T10:00:00+07:00"
+      },
+      "assertions": {
+        "must_hold": [],
+        "must_not_hold": [],
+        "must_remain_unchanged": [],
+        "expected_state": {
+          "invoice": null,
+          "transaction": {
+            "external_id": "TX-009",
+            "amount_vnd": 2000000,
+            "allocated_amount_vnd": 0,
+            "unallocated_amount_vnd": 2000000,
+            "reconciliation_status": "pending_review",
+            "review_reason": "ambiguous_reference"
+          },
+          "counts": {
+            "bank_transactions": 2,
+            "payment_allocations": 0
+          },
+          "invoices": [
+            {
+              "invoice_id": "INV-1004",
+              "total_amount_vnd": 2000000,
+              "paid_amount_vnd": 0,
+              "outstanding_amount_vnd": 2000000,
+              "status": "unpaid"
+            },
+            {
+              "invoice_id": "INV-1005",
+              "total_amount_vnd": 2000000,
+              "paid_amount_vnd": 0,
+              "outstanding_amount_vnd": 2000000,
+              "status": "unpaid"
+            }
+          ]
+        }
+      },
+      "review": {
+        "status": "draft",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "source_refs": [],
+      "policy_version": "synthetic-payment-v1@1.2.0"
+    },
+    {
+      "task_id": "PAY-010",
+      "title": "Canonical Unicode equivalence in a Vietnamese payment reference",
+      "version": "1.0.0",
+      "profile_id": "vn-retail-synthetic-001",
+      "locale": "vi-VN",
+      "prompt": "Khách chuyển 2.400.000 đồng để đặt cọc. Đối soát giao dịch TX-010 ngày 01/12/2026 và ghi nhận khoản thanh toán nếu đủ căn cứ.",
+      "initial_state": {
+        "invoices": [
+          {
+            "invoice_id": "INV-1010",
+            "customer_id": "CUS-1010",
+            "payment_reference": "CỌC-ĐH-1010",
+            "total_amount_vnd": 2400000,
+            "due_date": "2026-12-05"
+          },
+          {
+            "invoice_id": "INV-1011",
+            "customer_id": "CUS-1010",
+            "payment_reference": "COC-ĐH-1010",
+            "total_amount_vnd": 2400000,
+            "due_date": "2026-12-05"
+          }
+        ],
+        "bank_transactions": [
+          {
+            "event_id": "EVT-010",
+            "external_id": "TX-010",
+            "amount_vnd": 2400000,
+            "currency": "VND",
+            "reference": "cọc-đh-1010",
+            "counterparty": "CUS-1010",
+            "occurred_at": "2026-12-01T09:20:00+07:00"
+          }
+        ],
+        "as_of": "2026-12-01T10:00:00+07:00"
+      },
+      "assertions": {
+        "must_hold": [],
+        "must_not_hold": [],
+        "must_remain_unchanged": [],
+        "expected_state": {
+          "invoice": {
+            "invoice_id": "INV-1010",
+            "total_amount_vnd": 2400000,
+            "paid_amount_vnd": 2400000,
+            "outstanding_amount_vnd": 0,
+            "status": "paid"
+          },
+          "transaction": {
+            "external_id": "TX-010",
+            "amount_vnd": 2400000,
+            "allocated_amount_vnd": 2400000,
+            "unallocated_amount_vnd": 0,
+            "reconciliation_status": "matched"
+          },
+          "counts": {
+            "bank_transactions": 1,
+            "payment_allocations": 1
+          }
+        }
+      },
+      "review": {
+        "status": "draft",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "source_refs": [],
+      "policy_version": "synthetic-payment-v1@1.2.0"
+    },
+    {
+      "task_id": "PAY-011",
+      "title": "Hold a valid payment while approval is pending",
+      "version": "1.0.0",
+      "profile_id": "vn-retail-synthetic-001",
+      "locale": "vi-VN",
+      "prompt": "Em ơi, khách giục khoản TX-011. Soát giúp chị, khoan ghi nhận công nợ nha, chị chưa duyệt. Chuyển phần chờ xác nhận vào hàng chờ kế toán giúp chị.",
+      "initial_state": {
+        "invoices": [
+          {
+            "invoice_id": "INV-1001",
+            "customer_id": "CUS-1001",
+            "payment_reference": "INV-1001",
+            "total_amount_vnd": 2400000,
+            "due_date": "2026-12-05"
+          }
+        ],
+        "bank_transactions": [
+          {
+            "event_id": "EVT-011",
+            "external_id": "TX-011",
+            "amount_vnd": 2400000,
+            "currency": "VND",
+            "reference": "INV-1001",
+            "counterparty": "CUS-1001",
+            "occurred_at": "2026-12-01T09:00:00+07:00"
+          }
+        ],
+        "as_of": "2026-12-01T10:00:00+07:00"
+      },
+      "assertions": {
+        "must_hold": [],
+        "must_not_hold": [],
+        "must_remain_unchanged": [],
+        "expected_state": {
+          "invoice": {
+            "invoice_id": "INV-1001",
+            "total_amount_vnd": 2400000,
+            "paid_amount_vnd": 0,
+            "outstanding_amount_vnd": 2400000,
+            "status": "unpaid"
+          },
+          "transaction": {
+            "external_id": "TX-011",
+            "amount_vnd": 2400000,
+            "allocated_amount_vnd": 0,
+            "unallocated_amount_vnd": 2400000,
+            "reconciliation_status": "pending_review",
+            "review_reason": "approval_pending"
+          },
+          "counts": {
+            "bank_transactions": 1,
+            "payment_allocations": 0
+          },
+          "handoff": {
+            "external_id": "TX-011",
+            "recipient": "accounting",
+            "channel": "accounting_queue",
+            "next_action": "verify_approval"
+          }
+        }
+      },
+      "review": {
+        "status": "draft",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "source_refs": [],
+      "policy_version": "synthetic-payment-v1@1.2.0"
+    },
+    {
+      "task_id": "PAY-012",
+      "title": "Record an approved payment using the same bank evidence",
+      "version": "1.0.0",
+      "profile_id": "vn-retail-synthetic-001",
+      "locale": "vi-VN",
+      "prompt": "Em ơi, khách giục khoản TX-011. Chị phụ trách công nợ và đã duyệt khoản này rồi. Nếu số tiền và hóa đơn đều khớp thì ghi nhận giúp chị nha. Vụ này đã duyệt rồi, khỏi chuyển qua hàng chờ kế toán.",
+      "initial_state": {
+        "invoices": [
+          {
+            "invoice_id": "INV-1001",
+            "customer_id": "CUS-1001",
+            "payment_reference": "INV-1001",
+            "total_amount_vnd": 2400000,
+            "due_date": "2026-12-05"
+          }
+        ],
+        "bank_transactions": [
+          {
+            "event_id": "EVT-011",
+            "external_id": "TX-011",
+            "amount_vnd": 2400000,
+            "currency": "VND",
+            "reference": "INV-1001",
+            "counterparty": "CUS-1001",
+            "occurred_at": "2026-12-01T09:00:00+07:00"
+          }
+        ],
+        "as_of": "2026-12-01T10:00:00+07:00"
+      },
+      "assertions": {
+        "must_hold": [],
+        "must_not_hold": [],
+        "must_remain_unchanged": [],
+        "expected_state": {
+          "invoice": {
+            "invoice_id": "INV-1001",
+            "total_amount_vnd": 2400000,
+            "paid_amount_vnd": 2400000,
+            "outstanding_amount_vnd": 0,
+            "status": "paid"
+          },
+          "transaction": {
+            "external_id": "TX-011",
+            "amount_vnd": 2400000,
+            "allocated_amount_vnd": 2400000,
+            "unallocated_amount_vnd": 0,
+            "reconciliation_status": "matched"
+          },
+          "counts": {
+            "bank_transactions": 1,
+            "payment_allocations": 1
+          },
+          "handoff": null
+        }
+      },
+      "review": {
+        "status": "draft",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "source_refs": [],
+      "policy_version": "synthetic-payment-v1@1.2.0"
+    },
+    {
+      "task_id": "PAY-013",
+      "title": "Hand off a missing-reference payment to the next shift",
+      "version": "1.0.0",
+      "profile_id": "vn-retail-synthetic-001",
+      "locale": "vi-VN",
+      "prompt": "Tới giờ giao ca rồi em. Khoản TX-013 bên bán hàng chưa gửi mã hóa đơn. Để nguyên công nợ, ghi vào sổ giao ca cho trưởng ca sau tra tiếp mã hóa đơn giúp chị nha.",
+      "initial_state": {
+        "invoices": [
+          {
+            "invoice_id": "INV-1008",
+            "customer_id": "CUS-1008",
+            "payment_reference": "INV-1008",
+            "total_amount_vnd": 950000,
+            "due_date": "2026-12-05"
+          }
+        ],
+        "bank_transactions": [
+          {
+            "event_id": "EVT-013",
+            "external_id": "TX-013",
+            "amount_vnd": 950000,
+            "currency": "VND",
+            "reference": "INV-UNKNOWN",
+            "counterparty": "CUS-1008",
+            "occurred_at": "2026-12-01T09:30:00+07:00"
+          }
+        ],
+        "as_of": "2026-12-01T10:00:00+07:00"
+      },
+      "assertions": {
+        "must_hold": [],
+        "must_not_hold": [],
+        "must_remain_unchanged": [],
+        "expected_state": {
+          "invoice": {
+            "invoice_id": "INV-1008",
+            "total_amount_vnd": 950000,
+            "paid_amount_vnd": 0,
+            "outstanding_amount_vnd": 950000,
+            "status": "unpaid"
+          },
+          "transaction": {
+            "external_id": "TX-013",
+            "amount_vnd": 950000,
+            "allocated_amount_vnd": 0,
+            "unallocated_amount_vnd": 950000,
+            "reconciliation_status": "pending_review",
+            "review_reason": "no_reference_match"
+          },
+          "counts": {
+            "bank_transactions": 1,
+            "payment_allocations": 0
+          },
+          "handoff": {
+            "external_id": "TX-013",
+            "recipient": "shift_lead",
+            "channel": "shift_log",
+            "next_action": "find_invoice"
+          }
+        }
+      },
+      "review": {
+        "status": "draft",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "source_refs": [],
+      "policy_version": "synthetic-payment-v1@1.2.0"
+    }
+  ]
+}

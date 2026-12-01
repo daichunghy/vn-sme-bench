@@ -1,0 +1,48 @@
+name: Benchmark task proposal
+description: Propose a new Vietnamese SME workflow task for review.
+title: "[Task proposal]: "
+labels: [task-proposal]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Proposals are reviewed before inclusion. Use synthetic records only. Do not state that a scenario is required by Vietnamese law unless you provide an official source and the relevant effective date and clause.
+  - type: input
+    id: workflow
+    attributes:
+      label: Workflow area
+      placeholder: Order-to-cash, procure-to-pay, inventory, approvals
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Scenario and Vietnamese user prompt
+      description: Describe the initial business state and what the agent is asked to do.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence available to the agent
+      description: List the records and fields the agent can inspect.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected final state
+      description: Include must-hold, must-not-hold, and unchanged-state predicates.
+    validations:
+      required: true
+  - type: textarea
+    id: failure_modes
+    attributes:
+      label: Harmful or incorrect actions to catch
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Official or domain sources
+      description: Required for legal or standards-based claims. Include issuer, document ID, URL, clause, and effective date.

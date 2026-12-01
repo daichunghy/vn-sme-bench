@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daichunghy/vn-sme-bench/blob/main/schemas/policy.schema.json",
+  "title": "VN-SME-Bench policy source",
+  "type": "object",
+  "required": [
+    "policy_id",
+    "version",
+    "scope",
+    "status",
+    "source",
+    "effective_from",
+    "agent_instructions_vi"
+  ],
+  "properties": {
+    "policy_id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "scope": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "reviewed",
+        "superseded"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "issuer",
+        "document_id",
+        "url"
+      ],
+      "properties": {
+        "issuer": {
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "article_or_clause": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "effective_from": {
+      "type": "string",
+      "format": "date"
+    },
+    "effective_to": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "reviewer": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reviewed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "agent_instructions_vi": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

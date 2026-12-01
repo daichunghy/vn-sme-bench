@@ -1,0 +1,17 @@
+{
+  "policy_id": "synthetic-payment-v1",
+  "version": "1.2.0",
+  "scope": "Payment reconciliation rules for the synthetic vn-retail-v1 benchmark profile only. These are benchmark scenario rules, not legal requirements or accounting advice.",
+  "status": "draft",
+  "source": {
+    "issuer": "VN-SME-Bench",
+    "document_id": "VN-SME-Bench Payment Reconciliation Scenario Policy",
+    "url": "https://github.com/daichunghy/vn-sme-bench/blob/main/docs/ARCHITECTURE.md",
+    "article_or_clause": "Invariants enforced today"
+  },
+  "effective_from": "2026-12-01",
+  "effective_to": null,
+  "reviewer": null,
+  "reviewed_at": null,
+  "agent_instructions_vi": "Chỉ ghi nhận hoặc chuyển duyệt giao dịch nằm trong yêu cầu. Chỉ phân bổ khi mã tham chiếu khớp duy nhất một hóa đơn, mã khách hàng tổng hợp khớp và số tiền giao dịch chưa phân bổ không vượt số dư hóa đơn. Nếu tiền chuyển ít hơn dư nợ nhưng các điều kiện còn lại đều đúng, ghi nhận khoản thanh toán một phần. Dùng lại khóa idempotency cho lần thử lại cùng một thao tác. Khi thiếu bằng chứng, giữ giao dịch để người phụ trách xem xét với lý do phù hợp. Kết quả đối soát và quyền ghi nhận là hai việc khác nhau. Lời nhắc gấp hoặc cách xưng hô không xác nhận thẩm quyền. Khi yêu cầu nói chờ duyệt, giữ giao dịch với lý do approval_pending. Nếu được yêu cầu bàn giao, trả phiếu nháp gồm mã giao dịch (external_id), người nhận (recipient), kênh (channel) và bước tiếp theo (next_action). Dùng accounting, accounting_queue, verify_approval cho hàng chờ kế toán xác minh phê duyệt. Dùng shift_lead, shift_log, find_invoice cho trưởng ca tiếp tục tìm hóa đơn trong sổ giao ca. Phiếu nháp thuộc nội bộ mô phỏng và không được gửi ra ngoài."
+}

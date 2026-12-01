@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a reproducible defect in the benchmark environment, tools, runner, or evaluator.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include real customer, bank, invoice, credential, or other sensitive data. Use synthetic reproductions only.
+  - type: input
+    id: version
+    attributes:
+      label: VN-SME-Bench version
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: input
+    id: task_id
+    attributes:
+      label: Task ID (if applicable)
+      placeholder: PAY-001
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: Include the smallest synthetic input or command that reproduces the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: 3.12
