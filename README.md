@@ -2,7 +2,26 @@
 
 A deterministic benchmark foundation for AI agents performing Vietnamese SME operating workflows.
 
-## Current build 0.3.1
+## Validate an agent on your team's workflow
+
+VN-SME-Bench 0.4.0 runs versioned workflow packs, connects to your agent
+over Python, JSON Lines or HTTPS, and can block a rollout when a critical
+task fails or an existing task regresses.
+
+```bash
+python -m pip install '.[workflow]'
+vn-sme-bench workflow validate
+vn-sme-bench workflow suite --trials 3 --seed 17 \
+  --agent-command python --agent-arg examples/workflow/reference_agent.py
+```
+
+The bundled procurement pack covers approval, quotation changes, scoped
+writes, and shift handover. The warehouse example loads from a separate
+JSON file. Copy it to describe your own company's rules, fixtures and
+expected results without editing the benchmark engine.
+[Integration, pack authoring and CI gating](docs/WORKFLOW_PLATFORM.md).
+
+## Payment reconciliation benchmark
 
 The first task pack is `vn-retail-v1`, a synthetic Vietnamese retail / wholesale business profile. Its payment-reconciliation slice contains thirteen draft scenarios:
 
@@ -87,11 +106,11 @@ adapter limits. Results from the bundled agent are smoke tests.
 
 ## Explicit limits
 
-- One local synthetic business profile with company-specific work practices and VND.
+- The examples use synthetic company policies and data. The payment benchmark models integer VND.
 - Payment and invoice primitives only. Inventory, purchasing, approvals, role permissions, and multi-entity workflows are not implemented yet.
 - The counterparty field is a synthetic normalized customer reference, not a verified bank identity. Real integrations must not fabricate this value.
 - No tax calculations, statutory accounting claims, official e-invoice integration, real bank connectivity, or legal-compliance claim.
-- The runner currently ships with a payment pack, a local stdio adapter and a Python callback. Live models, MCP and independently reviewed tasks remain future work.
+- The payment benchmark and the declarative workflow runner share the agent transport. The example agents are offline and the public task packs await independent domain review.
 
 Read the [research and design justification](docs/VALIDATION_DESIGN.md). See also [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/RESEARCH.md`](docs/RESEARCH.md), and [`docs/ROADMAP.md`](docs/ROADMAP.md) for scope and next milestones. Release notes are in [`CHANGELOG.md`](CHANGELOG.md).
 

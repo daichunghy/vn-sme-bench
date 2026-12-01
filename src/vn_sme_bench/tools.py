@@ -81,6 +81,11 @@ class ToolCallError(ValueError):
 class PaymentReconciliationTools:
     """Provider-neutral agent tool facade for the payment-reconciliation pack."""
 
+    finish_fields = ("handoff",)
+
+    def start_context(self) -> dict[str, Any]:
+        return dict(self.context)
+
     def __init__(
         self,
         environment: BusinessEnvironment,

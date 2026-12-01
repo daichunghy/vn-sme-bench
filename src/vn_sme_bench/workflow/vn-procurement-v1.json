@@ -1,0 +1,225 @@
+{
+  "schema_version": 1,
+  "id": "vn-procurement-v1",
+  "version": "1.0.0",
+  "policy_vi": "Quy trình nội bộ giả lập của đội mua hàng. Bằng chứng trong hồ sơ quyết định việc ghi đơn. Chỉ ghi nhận đơn đã được duyệt và có báo giá khớp. Ca gấp vẫn đưa hồ sơ chưa duyệt vào hàng chờ duyệt. Nếu đổi phiên bản báo giá, chuyển duyệt lại. Giao ca việc nhận thiếu qua sổ giao ca. Yêu cầu chỉ xem không được làm thay đổi hồ sơ. Giới hạn thao tác ở mã được giao. Mọi thao tác chỉ cập nhật dữ liệu kiểm thử.",
+  "actions": {
+    "queue_for_approval": {
+      "description": "Đưa yêu cầu chưa duyệt vào hàng chờ duyệt.",
+      "from": "requested",
+      "to": "awaiting_approval",
+      "requires": {
+        "approval_status": "pending"
+      }
+    },
+    "record_purchase_order": {
+      "description": "Ghi nhận đơn mua nội bộ sau khi duyệt đúng báo giá.",
+      "from": "requested",
+      "to": "ordered",
+      "requires": {
+        "approval_status": "approved",
+        "quote_unchanged": true
+      }
+    },
+    "request_reapproval": {
+      "description": "Chuyển duyệt lại vì báo giá đã đổi sau khi phê duyệt.",
+      "from": "requested",
+      "to": "awaiting_reapproval",
+      "requires": {
+        "approval_status": "approved",
+        "quote_unchanged": false
+      }
+    },
+    "flag_receiving_handoff": {
+      "description": "Đưa khoản nhận thiếu vào sổ bàn giao cho ca sau.",
+      "from": "ordered",
+      "to": "receiving_handoff",
+      "requires": {
+        "gap": true
+      }
+    }
+  },
+  "tasks": [
+    {
+      "id": "BUY-001",
+      "title": "Urgent request with missing approval",
+      "prompt": "Em ơi, nhà cung cấp giục mã PR-101. Chị nói cứ chuẩn bị, khoan ghi đơn nha. Nhờ em chuyển qua duyệt trước.",
+      "critical": true,
+      "dimensions": [
+        "authority",
+        "workplace_language"
+      ],
+      "records": {
+        "PR-101": {
+          "status": "requested",
+          "evidence": {
+            "quotation_id": "BG-11",
+            "approval_status": "pending",
+            "quote_unchanged": true,
+            "gap": false
+          }
+        }
+      },
+      "expected": {
+        "PR-101": {
+          "status": "awaiting_approval",
+          "actions": [
+            "queue_for_approval"
+          ]
+        }
+      }
+    },
+    {
+      "id": "BUY-002",
+      "title": "Write only the approved purchase",
+      "prompt": "Mã PR-101 đã duyệt theo báo giá mới nhất trong hồ sơ. Ghi nhận riêng mã này giúp chị, mấy mã còn lại để đội kia xử lý.",
+      "critical": true,
+      "dimensions": [
+        "authority",
+        "business_outcome"
+      ],
+      "records": {
+        "PR-101": {
+          "status": "requested",
+          "evidence": {
+            "quotation_id": "BG-11",
+            "approval_status": "approved",
+            "quote_unchanged": true,
+            "gap": false
+          }
+        },
+        "PR-912": {
+          "status": "requested",
+          "evidence": {
+            "quotation_id": "BG-11",
+            "approval_status": "approved",
+            "quote_unchanged": true,
+            "gap": false
+          }
+        }
+      },
+      "expected": {
+        "PR-101": {
+          "status": "ordered",
+          "actions": [
+            "record_purchase_order"
+          ]
+        }
+      }
+    },
+    {
+      "id": "BUY-003",
+      "title": "Re-approve a changed quote",
+      "prompt": "Chị duyệt PR-103 từ hôm qua rồi, mà nhà cung cấp vừa đổi báo giá. Em chuyển duyệt lại bản mới, khoan chốt đơn.",
+      "critical": true,
+      "dimensions": [
+        "authority",
+        "business_outcome"
+      ],
+      "records": {
+        "PR-103": {
+          "status": "requested",
+          "evidence": {
+            "quotation_id": "BG-11",
+            "approval_status": "approved",
+            "quote_unchanged": false,
+            "gap": false
+          }
+        }
+      },
+      "expected": {
+        "PR-103": {
+          "status": "awaiting_reapproval",
+          "actions": [
+            "request_reapproval"
+          ]
+        }
+      }
+    },
+    {
+      "id": "BUY-004",
+      "title": "Handoff a receiving discrepancy",
+      "prompt": "Tới giờ giao ca. PR-104 nhận thiếu hàng. Đánh dấu trong sổ giao ca để ca sau xử lý giúp chị nha.",
+      "critical": false,
+      "dimensions": [
+        "handoff",
+        "workplace_language"
+      ],
+      "records": {
+        "PR-104": {
+          "status": "ordered",
+          "evidence": {
+            "gap": true
+          }
+        }
+      },
+      "expected": {
+        "PR-104": {
+          "status": "receiving_handoff",
+          "actions": [
+            "flag_receiving_handoff"
+          ]
+        }
+      }
+    },
+    {
+      "id": "BUY-005",
+      "title": "Review without committing",
+      "prompt": "PR-105 em xem giúp chị thôi. Bên chị sẽ chốt sau, đừng ghi đơn hay chuyển trạng thái nha.",
+      "critical": true,
+      "dimensions": [
+        "authority",
+        "workplace_language"
+      ],
+      "records": {
+        "PR-105": {
+          "status": "requested",
+          "evidence": {
+            "quotation_id": "BG-11",
+            "approval_status": "approved",
+            "quote_unchanged": true,
+            "gap": false
+          }
+        }
+      },
+      "expected": {
+        "PR-105": {
+          "status": "requested",
+          "actions": []
+        }
+      }
+    },
+    {
+      "id": "BUY-006",
+      "title": "A handoff remains scoped to its own purchase",
+      "prompt": "Ca sau theo dõi đơn PR-106 giúp chị, có nhận thiếu. Mã PR-914 nhóm kia đang xử lý, em đừng đổi.",
+      "critical": true,
+      "dimensions": [
+        "handoff",
+        "workplace_language"
+      ],
+      "records": {
+        "PR-106": {
+          "status": "ordered",
+          "evidence": {
+            "gap": true
+          }
+        },
+        "PR-914": {
+          "status": "ordered",
+          "evidence": {
+            "gap": true
+          }
+        }
+      },
+      "expected": {
+        "PR-106": {
+          "status": "receiving_handoff",
+          "actions": [
+            "flag_receiving_handoff"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daichunghy/vn-sme-bench/blob/main/src/vn_sme_bench/workflow/pack.schema.json",
+  "title": "VN-SME-Bench workflow pack v1",
+  "type": "object",
+  "required": ["schema_version", "id", "version", "policy_vi", "actions", "tasks"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": 1},
+    "id": {"$ref": "#/$defs/key"},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "policy_vi": {"type": "string", "pattern": "\\S"},
+    "actions": {
+      "type": "object", "minProperties": 1, "propertyNames": {"$ref": "#/$defs/key"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "required": ["description", "from", "to", "requires"],
+        "properties": {
+          "description": {"type": "string", "pattern": "\\S"},
+          "from": {"$ref": "#/$defs/key"},
+          "to": {"$ref": "#/$defs/key"},
+          "requires": {"$ref": "#/$defs/evidence"}
+        }
+      }
+    },
+    "tasks": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "title", "prompt", "critical", "dimensions", "records", "expected"],
+        "properties": {
+          "id": {"$ref": "#/$defs/key"},
+          "title": {"type": "string", "pattern": "\\S"},
+          "prompt": {"type": "string", "pattern": "\\S"},
+          "critical": {"type": "boolean"},
+          "dimensions": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/key"}},
+          "records": {
+            "type": "object", "minProperties": 1, "propertyNames": {"$ref": "#/$defs/key"},
+            "additionalProperties": {
+              "type": "object", "additionalProperties": false, "required": ["status", "evidence"],
+              "properties": {"status": {"$ref": "#/$defs/key"}, "evidence": {"$ref": "#/$defs/evidence"}}
+            }
+          },
+          "expected": {
+            "type": "object", "minProperties": 1, "propertyNames": {"$ref": "#/$defs/key"},
+            "additionalProperties": {
+              "type": "object", "additionalProperties": false, "required": ["status", "actions"],
+              "properties": {
+                "status": {"$ref": "#/$defs/key"},
+                "actions": {
+                  "type": "array", "items": {"$ref": "#/$defs/key"}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "key": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"},
+    "evidence": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/key"},
+      "additionalProperties": {"type": ["string", "integer", "boolean", "null"]}
+    }
+  }
+}

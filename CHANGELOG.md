@@ -2,6 +2,13 @@
 
 All notable project changes are recorded here.
 
+## [0.4.0] - 2026-12-01
+
+- Load external workflow packs through a JSON Schema and semantic fixture validator.
+- Ship a procurement suite and an external warehouse example with state and audit checks.
+- Connect an agent HTTP endpoint through the shared stdio transport.
+- Gate CI on comparable task-level trials, critical failures, and minimum pass rate.
+
 ## [0.3.1] - 2026-12-01
 
 - Add paired approval scenarios with identical financial evidence and different posting authority.

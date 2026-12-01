@@ -6,14 +6,29 @@ import asyncio
 import json
 import math
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from .agent import AgentStartupError, PaymentHandoff, validate_handoff
 from .environment import BusinessRuleError
-from .tools import PaymentReconciliationTools, ToolCallError
+from .tools import ToolCallError
 
 PROTOCOL = "vn-sme-bench-stdio-v1"
 MAX_MESSAGE_BYTES = 64 * 1024
+
+
+class AgentTools(Protocol):
+    @property
+    def policy(self) -> str: ...
+
+    @property
+    def call_count(self) -> int: ...
+
+    @property
+    def finish_fields(self) -> tuple[str, ...]: ...
+
+    def definitions(self) -> list[dict[str, Any]]: ...
+    def start_context(self) -> dict[str, Any]: ...
+    def call(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]: ...
 
 
 class AgentProtocolError(ValueError):
@@ -44,10 +59,10 @@ class StdioAgent:
             "max_tool_calls": self.max_tool_calls,
         }
 
-    def __call__(self, prompt: str, tools: PaymentReconciliationTools) -> PaymentHandoff | None:
+    def __call__(self, prompt: str, tools: AgentTools) -> PaymentHandoff | None:
         return asyncio.run(self._run(prompt, tools))
 
-    async def _run(self, prompt: str, tools: PaymentReconciliationTools) -> PaymentHandoff | None:
+    async def _run(self, prompt: str, tools: AgentTools) -> PaymentHandoff | None:
         try:
             process = await asyncio.create_subprocess_exec(
                 *self.command,
@@ -82,7 +97,7 @@ class StdioAgent:
                 pass
 
     async def _exchange(
-        self, process: asyncio.subprocess.Process, prompt: str, tools: PaymentReconciliationTools
+        self, process: asyncio.subprocess.Process, prompt: str, tools: AgentTools
     ) -> PaymentHandoff | None:
         stdin, stdout = process.stdin, process.stdout
         assert stdin is not None and stdout is not None
@@ -91,15 +106,15 @@ class StdioAgent:
             "protocol": PROTOCOL,
             "prompt": prompt,
             "policy": tools.policy,
-            "context": dict(tools.context),
+            "context": tools.start_context(),
             "tools": tools.definitions(),
-            "finish_fields": {"optional": ["handoff"]},
+            "finish_fields": {"optional": list(tools.finish_fields)},
             "limits": {"max_tool_calls": self.max_tool_calls, "timeout_seconds": self.timeout_seconds},
         })
 
         while True:
             message = await _receive(stdout)
-            if message.get("type") == "finish" and message.keys() <= {"type", "handoff"}:
+            if message.get("type") == "finish" and message.keys() <= {"type", *tools.finish_fields}:
                 try:
                     handoff = validate_handoff(message.get("handoff"))
                 except ValueError as exc:
