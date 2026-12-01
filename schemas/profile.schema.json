@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daichunghy/vn-sme-bench/blob/main/schemas/profile.schema.json",
+  "title": "VN-SME-Bench business profile",
+  "type": "object",
+  "required": [
+    "profile_id",
+    "profile_version",
+    "name",
+    "locale",
+    "timezone",
+    "base_currency",
+    "data_classification",
+    "business_scope",
+    "limitations"
+  ],
+  "properties": {
+    "profile_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profile_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "locale": {
+      "enum": [
+        "vi-VN",
+        "en-US"
+      ]
+    },
+    "timezone": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_currency": {
+      "const": "VND"
+    },
+    "data_classification": {
+      "const": "synthetic_only"
+    },
+    "business_scope": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

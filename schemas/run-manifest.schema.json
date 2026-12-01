@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/daichunghy/vn-sme-bench/blob/main/schemas/run-manifest.schema.json",
+  "title": "VN-SME-Bench run manifest",
+  "type": "object",
+  "required": [
+    "benchmark_version",
+    "task_pack_version",
+    "task_set_digest",
+    "environment_version",
+    "evaluator_version",
+    "task_id",
+    "task_version",
+    "policy_version",
+    "profile_digest",
+    "policy_digest",
+    "tool_schema_digest",
+    "adapter_version",
+    "trial",
+    "seed",
+    "initial_state_hash",
+    "started_at",
+    "finished_at",
+    "final_state_hash",
+    "tool_calls",
+    "infrastructure_error",
+    "agent_duration_ms",
+    "adapter_config"
+  ],
+  "properties": {
+    "benchmark_version": {
+      "type": "string"
+    },
+    "task_set_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "environment_version": {
+      "type": "string"
+    },
+    "evaluator_version": {
+      "type": "string"
+    },
+    "task_id": {
+      "type": "string"
+    },
+    "trial": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "initial_state_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "provider": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finished_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "final_state_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "infrastructure_error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "task_version": {
+      "type": "string"
+    },
+    "policy_version": {
+      "type": "string"
+    },
+    "tool_schema_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "adapter_version": {
+      "type": "string"
+    },
+    "tool_calls": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "profile_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "policy_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "task_pack_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "agent_duration_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "adapter_config": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "protocol",
+        "max_tool_calls",
+        "timeout_seconds"
+      ],
+      "properties": {
+        "protocol": {
+          "type": "string"
+        },
+        "max_tool_calls": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "timeout_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
