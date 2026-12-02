@@ -21,7 +21,7 @@ vn-sme-bench workflow suite --pack examples/workflow/warehouse-pack.json \
   --agent-command python --agent-arg examples/workflow/reference_agent.py
 ```
 
-Pack mua hàng kiểm quyền chốt đơn, phiên bản báo giá, yêu cầu chỉ xem, bàn giao nhận thiếu và thao tác nhầm hồ sơ. Pack kho trong thư mục ví dụ kiểm việc chuyển lô móp cho QC và nhập lô đã được xác nhận. Hai pack chạy qua cùng API. Bộ đối soát thanh toán trước đây vẫn chạy với `vn-sme-bench suite`.
+Pack mua hàng kiểm quyền chốt đơn, phiên bản báo giá, yêu cầu chỉ xem, bàn giao nhận thiếu và thao tác nhầm hồ sơ. Pack kho 1.1.0 kiểm việc chuyển lô móp cho QC, nhập lô đã đủ xác nhận và bàn giao kiểm đếm khi lệch phiếu dù QC đã duyệt ngoại quan. Đây là quy tắc kho giả lập; lô khác ca xử lý phải được giữ nguyên. Dùng cùng phiên bản pack khi so baseline và candidate. Hai pack chạy qua cùng API. Bộ đối soát thanh toán trước đây vẫn chạy với `vn-sme-bench suite`.
 
 ## Viết pack riêng
 

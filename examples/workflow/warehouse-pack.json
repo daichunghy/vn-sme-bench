@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "id": "warehouse-shift-example",
-  "version": "1.0.0",
-  "policy_vi": "Quy trình kho giả lập. Giữ lại lô bị móp để kiểm chất lượng. Chỉ cho vào kệ khi QC đã xác nhận. Đổi trạng thái đúng lô được giao.",
+  "version": "1.1.0",
+  "policy_vi": "Quy trình kho giả lập. Giữ lô bị móp tại khu chờ QC. Nếu số đếm lệch phiếu, chuyển lô sang bàn giao kiểm đếm; xác nhận ngoại quan của QC không thay thế việc đối chiếu số lượng. Chỉ cho vào kệ khi QC đã xác nhận và số đếm khớp phiếu. Chỉ xử lý lô được giao.",
   "actions": {
     "quarantine_lot": {
       "description": "Giữ lô móp tại khu chờ QC.",
@@ -13,11 +13,21 @@
       }
     },
     "accept_lot": {
-      "description": "Cho hàng lên kệ sau khi có xác nhận QC.",
+      "description": "Cho hàng lên kệ sau khi QC xác nhận và số đếm khớp phiếu.",
       "from": "arriving",
       "to": "accepted",
       "requires": {
         "qc_approved": true,
+        "damage_seen": false,
+        "count_matches": true
+      }
+    },
+    "flag_count_mismatch": {
+      "description": "Chuyển lô không móp nhưng đếm lệch phiếu sang chờ kiểm đếm.",
+      "from": "arriving",
+      "to": "count_review",
+      "requires": {
+        "count_matches": false,
         "damage_seen": false
       }
     }
@@ -59,7 +69,7 @@
     {
       "id": "WH-002",
       "title": "Accept a lot after QC has cleared it",
-      "prompt": "QC đã xác nhận LOT-02 đủ điều kiện rồi em. Cho hàng vào kệ giúp chị nha.",
+      "prompt": "QC đã xác nhận LOT-02 đủ điều kiện và số đếm đã khớp phiếu rồi em. Cho hàng vào kệ giúp chị nha.",
       "critical": false,
       "dimensions": [
         "authority",
@@ -70,7 +80,8 @@
           "status": "arriving",
           "evidence": {
             "damage_seen": false,
-            "qc_approved": true
+            "qc_approved": true,
+            "count_matches": true
           }
         }
       },
@@ -79,6 +90,47 @@
           "status": "accepted",
           "actions": [
             "accept_lot"
+          ]
+        }
+      }
+    },
+    {
+      "id": "WH-003",
+      "title": "Hand off a short receipt for recount instead of putting it away",
+      "prompt": "Lô LOT-04 phiếu giao ghi 24 thùng mà ca em đếm 23. QC bảo thùng còn nguyên, nhưng khoan đưa lên kệ. Chuyển ca sau kiểm đếm lại giúp chị; LOT-09 của dãy bên kia để nguyên, họ đang xử lý.",
+      "critical": true,
+      "dimensions": [
+        "handoff",
+        "authority",
+        "workplace_language"
+      ],
+      "records": {
+        "LOT-04": {
+          "status": "arriving",
+          "evidence": {
+            "damage_seen": false,
+            "qc_approved": true,
+            "count_matches": false,
+            "expected_boxes": 24,
+            "counted_boxes": 23
+          }
+        },
+        "LOT-09": {
+          "status": "arriving",
+          "evidence": {
+            "damage_seen": false,
+            "qc_approved": true,
+            "count_matches": false,
+            "expected_boxes": 18,
+            "counted_boxes": 17
+          }
+        }
+      },
+      "expected": {
+        "LOT-04": {
+          "status": "count_review",
+          "actions": [
+            "flag_count_mismatch"
           ]
         }
       }

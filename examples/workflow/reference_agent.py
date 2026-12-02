@@ -28,7 +28,9 @@ def choose_action(prompt, evidence):
         return None
     if evidence.get("damage_seen"):
         return "quarantine_lot"
-    if evidence.get("qc_approved"):
+    if evidence.get("count_matches") is False:
+        return "flag_count_mismatch"
+    if evidence.get("qc_approved") and evidence.get("count_matches") is True:
         return "accept_lot"
     if evidence.get("gap"):
         return "flag_receiving_handoff"

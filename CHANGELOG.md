@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Extend the synthetic warehouse example pack to 1.1.0: hand off a confirmed
+  count mismatch for recount even when QC approved its physical condition.
+  Put-away requires both QC clearance and a matching count; unrelated lots must
+  stay untouched. Regenerate both sides of a gate with the same pack version.
+
 All notable project changes are recorded here.
 
 ## [0.4.0] - 2026-12-01
