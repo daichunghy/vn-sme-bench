@@ -58,6 +58,10 @@ def main() -> None:
     gate.add_argument("baseline", type=Path)
     gate.add_argument("candidate", type=Path)
     gate.add_argument("--min-pass-rate", type=float, default=1.0)
+    gate.add_argument(
+        "--min-dimension-rate", action="append", default=[], metavar="NAME=RATE",
+        help="Require this dimension's pass rate to meet RATE; repeat for multiple dimensions",
+    )
 
     args = parser.parse_args()
     if args.command == "workflow":
@@ -120,12 +124,28 @@ def _stdio_agent(args: argparse.Namespace) -> StdioAgent:
     )
 
 
+def _parse_dimension_rates(values: list[str]) -> dict[str, float]:
+    rates = {}
+    for value in values:
+        name, separator, amount = value.partition("=")
+        if not separator or not name or name != name.strip():
+            raise ValueError("dimension thresholds must use NAME=RATE")
+        if name in rates:
+            raise ValueError(f"duplicate threshold for dimension {name!r}")
+        try:
+            rates[name] = float(amount)
+        except ValueError as exc:
+            raise ValueError(f"invalid pass rate for dimension {name!r}: {amount!r}") from exc
+    return rates
+
+
 def _run_workflow_command(args: argparse.Namespace) -> None:
     if args.workflow_command == "gate":
         output = compare_reports(
             read_json(args.baseline.read_text(encoding="utf-8")),
             read_json(args.candidate.read_text(encoding="utf-8")),
             min_pass_rate=args.min_pass_rate,
+            min_dimension_rates=_parse_dimension_rates(args.min_dimension_rate),
         )
         status = 0 if output["passed"] else 1
     else:
