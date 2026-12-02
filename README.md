@@ -20,6 +20,7 @@ writes, and shift handover. The warehouse example loads from a separate
 JSON file. Copy it to describe your own company's rules, fixtures and
 expected results without editing the benchmark engine.
 [Integration, pack authoring and CI gating](docs/WORKFLOW_PLATFORM.md).
+[Tiêu chí đánh giá agent và ngưỡng nghiệm thu theo năng lực](docs/VIETNAM_EVALUATION_RUBRIC.md).
 
 ## Payment reconciliation benchmark
 

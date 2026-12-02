@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import math
 
 
@@ -44,10 +45,35 @@ def _index(report: dict) -> dict[tuple[str, int], dict]:
     return indexed
 
 
-def compare_reports(baseline: dict, candidate: dict, *, min_pass_rate: float = 1.0) -> dict:
-    """Return a CI verdict for the same fixtures, settings, seeds and trial coverage."""
+def _dimension_labels(run: dict, task_id: str, trial: int) -> set[str]:
+    labels = run.get("dimensions")
+    if (
+        not isinstance(labels, list) or not labels
+        or any(not isinstance(name, str) or not name.strip() for name in labels)
+        or len(set(labels)) != len(labels)
+    ):
+        raise ValueError(f"invalid dimensions for {task_id} trial {trial}")
+    return set(labels)
+
+
+def compare_reports(
+    baseline: dict,
+    candidate: dict,
+    *,
+    min_pass_rate: float = 1.0,
+    min_dimension_rates: Mapping[str, float] | None = None,
+) -> dict:
+    """Return a paired CI verdict, optionally enforcing declared dimension floors."""
     if not math.isfinite(min_pass_rate) or not 0 <= min_pass_rate <= 1:
         raise ValueError("minimum pass rate must be between 0 and 1")
+    if min_dimension_rates is not None and not isinstance(min_dimension_rates, Mapping):
+        raise ValueError("minimum dimension rates must map dimension names to rates")
+    floors = dict(min_dimension_rates or {})
+    for name, rate in floors.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("dimension name must be non-empty")
+        if type(rate) not in (int, float) or not 0 <= rate <= 1:
+            raise ValueError(f"minimum pass rate for dimension {name!r} must be between 0 and 1")
     fields = ("report_version", "benchmark_version", "pack", "seed_base", "adapter_configuration")
     if not isinstance(baseline, dict) or not isinstance(candidate, dict):
         raise ValueError("invalid workflow report")
@@ -67,6 +93,34 @@ def compare_reports(baseline: dict, candidate: dict, *, min_pass_rate: float = 1
         if before_checks != after_checks:
             raise ValueError(f"reports contain different assertions for {key[0]} trial {key[1]}")
 
+    dimension_results = {}
+    if floors:
+        # Read the same paired trials used by the aggregate gate, not a summary
+        # supplied by either adapter. One trial may contribute to multiple dimensions.
+        buckets: dict[str, list[bool]] = {name: [] for name in floors}
+        task_labels: dict[str, set[str]] = {}
+        for (task_id, trial), run in after.items():
+            labels = _dimension_labels(run, task_id, trial)
+            if labels != _dimension_labels(before[(task_id, trial)], task_id, trial):
+                raise ValueError(f"reports differ in dimensions for {task_id} trial {trial}")
+            if labels != task_labels.setdefault(task_id, labels):
+                raise ValueError(f"dimensions differ between trials for {task_id}")
+            for name in labels & floors.keys():
+                buckets[name].append(run["passed"])
+        for name, minimum in sorted(floors.items()):
+            outcomes = buckets[name]
+            if not outcomes:
+                raise ValueError(f"no paired trials cover dimension {name!r}")
+            passed_trials = sum(outcomes)
+            rate = passed_trials / len(outcomes)
+            dimension_results[name] = {
+                "passed": rate >= minimum,
+                "passed_trials": passed_trials,
+                "total_trials": len(outcomes),
+                "pass_rate": rate,
+                "min_pass_rate": minimum,
+            }
+
     regressions = []
     critical_failures = []
     for task_id, trial in sorted(after):
@@ -78,10 +132,16 @@ def compare_reports(baseline: dict, candidate: dict, *, min_pass_rate: float = 1
             if result["critical"]:
                 critical_failures.append(item)
     pass_rate = sum(run["passed"] for run in after.values()) / len(after)
-    return {
-        "passed": not regressions and not critical_failures and pass_rate >= min_pass_rate,
+    result = {
+        "passed": (
+            not regressions and not critical_failures and pass_rate >= min_pass_rate
+            and all(entry["passed"] for entry in dimension_results.values())
+        ),
         "pass_rate": pass_rate,
         "min_pass_rate": min_pass_rate,
         "regressions": regressions,
         "critical_failures": critical_failures,
     }
+    if dimension_results:
+        result["dimension_results"] = dimension_results
+    return result
