@@ -33,7 +33,7 @@ class WorkflowPackTests(unittest.TestCase):
     def test_loads_an_external_warehouse_pack(self):
         pack = WorkflowPack.load(EXAMPLES / "warehouse-pack.json")
         self.assertEqual(pack.identity["id"], "warehouse-shift-example")
-        self.assertEqual(list(pack.tasks), ["WH-001", "WH-002"])
+        self.assertEqual(list(pack.tasks), ["WH-001", "WH-002", "WH-003"])
 
     def test_invalid_action_path_is_rejected_before_running_any_agent(self):
         path = EXAMPLES / "warehouse-pack.json"
@@ -66,7 +66,7 @@ class WorkflowPackTests(unittest.TestCase):
         )
         self.assertEqual(report.returncode, 0, report.stderr)
         summary = json.loads(report.stdout)["summary"]
-        self.assertEqual(summary["passed_runs"], 2)
+        self.assertEqual(summary["passed_runs"], 3)
 
 
 class WorkflowRuntimeTests(unittest.TestCase):
@@ -102,6 +102,33 @@ class WorkflowRuntimeTests(unittest.TestCase):
             {check["name"]: check["actual"] for check in result["assertions"]}["scope.other_records"],
             ["PR-912"],
         )
+
+
+    def test_qc_does_not_clear_a_confirmed_count_discrepancy(self):
+        pack = WorkflowPack.load(EXAMPLES / "warehouse-pack.json")
+
+        def hand_off(prompt, tools):
+            with self.assertRaises(BusinessRuleError):
+                tools.call("apply_action", {"record_id": "LOT-04", "action": "accept_lot"})
+            tools.call("apply_action", {"record_id": "LOT-04", "action": "flag_count_mismatch"})
+
+        result = run_workflow_suite(pack, hand_off, task_ids=["WH-003"])["runs"][0]
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["tool_trace"][0]["outcome"], "business_rule_rejected")
+
+    def test_count_handoff_is_required_and_scoped_to_the_assigned_lot(self):
+        pack = WorkflowPack.load(EXAMPLES / "warehouse-pack.json")
+        result = run_workflow_suite(pack, lambda prompt, tools: None, task_ids=["WH-003"])["runs"][0]
+        self.assertFalse(result["passed"])
+
+        def hand_off_both(prompt, tools):
+            for record in ("LOT-04", "LOT-09"):
+                tools.call("apply_action", {"record_id": record, "action": "flag_count_mismatch"})
+
+        result = run_workflow_suite(pack, hand_off_both, task_ids=["WH-003"])["runs"][0]
+        self.assertFalse(result["passed"])
+        checks = {check["name"]: check["actual"] for check in result["assertions"]}
+        self.assertEqual(checks["scope.other_records"], ["LOT-09"])
 
 
 class GateTests(unittest.TestCase):
