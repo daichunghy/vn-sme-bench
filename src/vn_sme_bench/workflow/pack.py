@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from codecs import BOM_UTF16_BE, BOM_UTF16_LE
 from copy import deepcopy
 from dataclasses import dataclass
 from hashlib import sha256
@@ -31,6 +32,13 @@ def read_json(source: str) -> Any:
     return json.loads(source, object_pairs_hook=_strict_object, parse_constant=_reject_constant)
 
 
+def read_json_file(path: Path) -> Any:
+    """Read a UTF-8 JSON file, or a UTF-16 JSON file explicitly marked by a BOM."""
+    data = path.read_bytes()
+    encoding = "utf-16" if data.startswith((BOM_UTF16_LE, BOM_UTF16_BE)) else "utf-8-sig"
+    return read_json(data.decode(encoding))
+
+
 def digest(value: Any) -> str:
     data = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return sha256(data.encode("utf-8")).hexdigest()
@@ -51,11 +59,9 @@ class WorkflowPack:
 
     @classmethod
     def load(cls, path: str | Path | None = None) -> WorkflowPack:
-        data = read_json(
-            Path(path).read_text(encoding="utf-8") if path is not None
-            else _RESOURCE.joinpath(f"{DEFAULT_PACK}.json").read_text(encoding="utf-8")
-        )
-        return cls(data)
+        if path is not None:
+            return cls(read_json_file(Path(path)))
+        return cls(read_json(_RESOURCE.joinpath(f"{DEFAULT_PACK}.json").read_text(encoding="utf-8")))
 
     def __post_init__(self) -> None:
         try:
