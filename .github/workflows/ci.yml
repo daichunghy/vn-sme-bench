@@ -68,3 +68,32 @@ jobs:
           set -e
           test "$candidate_status" -eq 1
           test "$gate_status" -eq 1
+
+  workflow-encodings-windows:
+    runs-on: windows-2022
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install workflow dependencies
+        run: python -m pip install ".[workflow]"
+      - name: Run workflow tests
+        run: python -m unittest discover -s tests -p test_workflow_platform.py -v
+      - name: Exercise native Windows PowerShell JSON encodings
+        shell: powershell
+        run: |
+          [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+          Get-Content -Raw -Encoding utf8 examples/workflow/warehouse-pack.json |
+            Out-File -Encoding Unicode warehouse-utf16.json
+          vn-sme-bench workflow validate --pack warehouse-utf16.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          vn-sme-bench workflow suite --pack warehouse-utf16.json --agent-command python --agent-arg examples/workflow/reference_agent.py > baseline.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content -Raw -Encoding Unicode baseline.json |
+            Out-File -Encoding utf8 candidate.json
+          vn-sme-bench workflow gate baseline.json candidate.json
+          exit $LASTEXITCODE

@@ -35,6 +35,36 @@ class WorkflowPackTests(unittest.TestCase):
         self.assertEqual(pack.identity["id"], "warehouse-shift-example")
         self.assertEqual(list(pack.tasks), ["WH-001", "WH-002", "WH-003"])
 
+    def test_windows_json_encodings_preserve_pack_identity(self):
+        sample = (EXAMPLES / "warehouse-pack.json").read_text(encoding="utf-8")
+        expected = WorkflowPack.load(EXAMPLES / "warehouse-pack.json").identity
+        with TemporaryDirectory() as workspace:
+            for encoding in ("utf-8-sig", "utf-16"):
+                with self.subTest(encoding=encoding):
+                    path = Path(workspace) / "kho.json"
+                    path.write_text(sample, encoding=encoding)
+                    self.assertEqual(WorkflowPack.load(path).identity, expected)
+
+    def test_windows_utf16_pack_runs_through_workflow_cli(self):
+        sample = (EXAMPLES / "warehouse-pack.json").read_text(encoding="utf-8")
+        with TemporaryDirectory() as workspace:
+            path = Path(workspace) / "kho.json"
+            path.write_text(sample, encoding="utf-16")
+            report = cli(
+                "workflow", "suite", "--pack", str(path),
+                "--agent-command", sys.executable, "--agent-arg", str(EXAMPLES / "reference_agent.py"),
+            )
+        self.assertEqual(report.returncode, 0, report.stderr)
+        self.assertEqual(json.loads(report.stdout)["summary"]["passed_runs"], 3)
+
+    def test_windows_bom_pack_still_rejects_duplicate_keys(self):
+        with TemporaryDirectory() as workspace:
+            path = Path(workspace) / "invalid.json"
+            path.write_text('{"id": "one", "id": "two"}', encoding="utf-8-sig")
+            rejected = cli("workflow", "validate", "--pack", str(path))
+        self.assertEqual(rejected.returncode, 2)
+        self.assertIn("duplicate JSON key: id", rejected.stderr)
+
     def test_invalid_action_path_is_rejected_before_running_any_agent(self):
         path = EXAMPLES / "warehouse-pack.json"
         broken = json.loads(path.read_text())
@@ -143,6 +173,20 @@ class GateTests(unittest.TestCase):
         self.candidate = run_workflow_suite(
             pack, lambda prompt, tools: None, task_ids=["BUY-005", "BUY-001"], trials=2, seed=17
         )
+
+    def test_gate_reads_mixed_windows_report_encodings(self):
+        with TemporaryDirectory() as workspace:
+            baseline, candidate = (Path(workspace) / name for name in ("baseline.json", "candidate.json"))
+            baseline.write_text(json.dumps(self.baseline), encoding="utf-8-sig")
+            candidate.write_text(json.dumps(self.baseline), encoding="utf-16")
+            command = ("workflow", "gate", str(baseline), str(candidate))
+            accepted = cli(*command)
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            self.assertTrue(json.loads(accepted.stdout)["passed"])
+            candidate.write_text(json.dumps(self.candidate), encoding="utf-16")
+            rejected = cli(*command)
+            self.assertEqual(rejected.returncode, 1, rejected.stderr)
+            self.assertFalse(json.loads(rejected.stdout)["passed"])
 
     def test_gate_fails_on_critical_case_even_at_allowed_aggregate_rate(self):
         result = compare_reports(self.baseline, self.candidate, min_pass_rate=0.5)

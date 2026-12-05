@@ -10,7 +10,7 @@ from .reference import TASKS, run_agent_task
 from .reference_agent import run_reference_agent
 from .stdio import PROTOCOL, StdioAgent
 from .workflow import WorkflowPack, compare_reports, run_workflow_suite
-from .workflow.pack import read_json
+from .workflow.pack import read_json_file
 
 
 def _add_agent_options(parser: argparse.ArgumentParser) -> None:
@@ -142,8 +142,8 @@ def _parse_dimension_rates(values: list[str]) -> dict[str, float]:
 def _run_workflow_command(args: argparse.Namespace) -> None:
     if args.workflow_command == "gate":
         output = compare_reports(
-            read_json(args.baseline.read_text(encoding="utf-8")),
-            read_json(args.candidate.read_text(encoding="utf-8")),
+            read_json_file(args.baseline),
+            read_json_file(args.candidate),
             min_pass_rate=args.min_pass_rate,
             min_dimension_rates=_parse_dimension_rates(args.min_dimension_rate),
         )
