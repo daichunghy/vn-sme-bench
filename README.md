@@ -2,25 +2,52 @@
 
 A deterministic benchmark foundation for AI agents performing Vietnamese SME operating workflows.
 
-## Validate an agent on your team's workflow
+## Quickstart: catch a bad agent before rollout
 
-VN-SME-Bench 0.4.0 runs versioned workflow packs, connects to your agent
-over Python, JSON Lines or HTTPS, and can block a rollout when a critical
-task fails or an existing task regresses.
+Run a synthetic Vietnamese procurement workflow with two offline agents: the
+bundled reference and a no-op that takes no action. No model API key or real
+company data is used. From a checkout, use Python 3.11+ and run:
 
 ```bash
+python -m venv .venv
+source .venv/bin/activate
 python -m pip install '.[workflow]'
 vn-sme-bench workflow validate
 vn-sme-bench workflow suite --trials 3 --seed 17 \
-  --agent-command python --agent-arg examples/workflow/reference_agent.py
+  --agent-command python --agent-arg examples/workflow/reference_agent.py > baseline.json
+vn-sme-bench workflow gate baseline.json baseline.json
 ```
 
-The bundled procurement pack covers approval, quotation changes, scoped
-writes, and shift handover. The warehouse example loads from a separate
-JSON file. Copy it to describe your own company's rules, fixtures and
-expected results without editing the benchmark engine.
-[Integration, pack authoring and CI gating](docs/WORKFLOW_PLATFORM.md).
-[Tiêu chí đánh giá agent và ngưỡng nghiệm thu theo năng lực](docs/VIETNAM_EVALUATION_RUBRIC.md).
+The reference should pass **18/18 trials** (six cases, three trials each),
+and the self-check gate should exit **0**.
+Now try the no-op agent. The next two commands should each exit **1**:
+the no-op passes only the three review-without-committing trials (**3/18**),
+and the gate identifies the regressions by task and trial.
+
+```bash
+vn-sme-bench workflow suite --trials 3 --seed 17 \
+  --agent-command python --agent-arg examples/workflow/reference_agent.py \
+  --agent-arg=--noop > candidate.json
+vn-sme-bench workflow gate baseline.json candidate.json
+```
+
+This is a smoke test, not a score for a real model. Examples include holding
+a purchase until approval, refusing an outdated quote, and handing off a
+warehouse discrepancy without touching another shift's records.
+
+## Start with the part you need
+
+| I want to… | Start here |
+| --- | --- |
+| Connect my Python, JSON Lines, or HTTPS agent | [Workflow integration](docs/WORKFLOW_PLATFORM.md#kết-nối-agent) |
+| Create a workflow for our own Vietnamese SME | [Pack authoring guide](docs/WORKFLOW_PLATFORM.md#viết-pack-riêng) and [editable warehouse pack](examples/workflow/warehouse-pack.json) |
+| Choose rollout gates and acceptance criteria | [Vietnamese evaluation rubric](docs/VIETNAM_EVALUATION_RUBRIC.md) |
+| Contribute an original task or fix | [Contribution checklist](CONTRIBUTING.md) and [tests](tests/) |
+
+The [engine](src/vn_sme_bench/) runs the packs and evaluates the resulting
+business state. [Examples](examples/) show agent integrations and a standalone
+pack; [schemas](schemas/) define the payment contracts. The workflow pack
+format has its own [schema](src/vn_sme_bench/workflow/pack.schema.json).
 
 ## Payment reconciliation benchmark
 
@@ -108,7 +135,7 @@ adapter limits. Results from the bundled agent are smoke tests.
 ## Explicit limits
 
 - The examples use synthetic company policies and data. The payment benchmark models integer VND.
-- Payment and invoice primitives only. Inventory, purchasing, approvals, role permissions, and multi-entity workflows are not implemented yet.
+- The payment engine implements payment and invoice primitives. The separate workflow runner models scoped procurement, approvals and warehouse handoffs with synthetic packs; it is not a production inventory, permissions, or multi-entity system.
 - The counterparty field is a synthetic normalized customer reference, not a verified bank identity. Real integrations must not fabricate this value.
 - No tax calculations, statutory accounting claims, official e-invoice integration, real bank connectivity, or legal-compliance claim.
 - The payment benchmark and the declarative workflow runner share the agent transport. The example agents are offline and the public task packs await independent domain review.
