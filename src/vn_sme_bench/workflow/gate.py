@@ -33,7 +33,14 @@ def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
             checks = run["assertions"]
             if (
                 not isinstance(checks, list) or not checks
-                or any(type(check["passed"]) is not bool or not isinstance(check["name"], str) for check in checks)
+                or any(
+                    not isinstance(check, dict)
+                    or not {"name", "passed", "expected", "actual"} <= check.keys()
+                    or type(check["passed"]) is not bool
+                    or not isinstance(check["name"], str)
+                    or check["passed"] != (check["expected"] == check["actual"])
+                    for check in checks
+                )
                 or len({check["name"] for check in checks}) != len(checks)
                 or run["passed"] != all(check["passed"] for check in checks)
             ):
@@ -91,10 +98,16 @@ def compare_reports(
         for field in ("seed", "initial_state_hash", "critical"):
             if before[key][field] != after[key][field]:
                 raise ValueError(f"reports differ in {field} for {key[0]} trial {key[1]}")
-        before_checks = {check["name"] for check in before[key]["assertions"]}
-        after_checks = {check["name"] for check in after[key]["assertions"]}
-        if before_checks != after_checks:
+        before_checks = {check["name"]: check["expected"] for check in before[key]["assertions"]}
+        after_checks = {check["name"]: check["expected"] for check in after[key]["assertions"]}
+        if before_checks.keys() != after_checks.keys():
             raise ValueError(f"reports contain different assertions for {key[0]} trial {key[1]}")
+        for name, expected in before_checks.items():
+            other = after_checks[name]
+            if type(expected) is not type(other) or expected != other:
+                raise ValueError(
+                    f"reports differ in expected value for {name} in {key[0]} trial {key[1]}"
+                )
 
     dimension_results = {}
     if floors:
