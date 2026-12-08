@@ -6,7 +6,7 @@ from collections.abc import Mapping
 import math
 
 
-def _index(report: dict) -> dict[tuple[str, int], dict]:
+def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
     try:
         selected = report["selected_tasks"]
         trials = report["trials_per_task"]
@@ -41,7 +41,9 @@ def _index(report: dict) -> dict[tuple[str, int], dict]:
                 raise ValueError(f"invalid assertion results in {task_id} trial {trial}")
             indexed[key] = run
     except (KeyError, TypeError) as exc:
-        raise ValueError("invalid workflow report") from exc
+        raise ValueError(f"{role} report: invalid workflow report") from exc
+    except ValueError as exc:
+        raise ValueError(f"{role} report: {exc}") from exc
     return indexed
 
 
@@ -81,7 +83,8 @@ def compare_reports(
         if field not in baseline or field not in candidate or baseline[field] != candidate[field]:
             raise ValueError(f"reports differ in {field}")
 
-    before, after = _index(baseline), _index(candidate)
+    before = _index(baseline, role="baseline")
+    after = _index(candidate, role="candidate")
     if before.keys() != after.keys():
         raise ValueError("reports cover different task trials")
     for key in before:
