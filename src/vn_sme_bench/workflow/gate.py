@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-import math
 
 
 def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
@@ -66,7 +65,8 @@ def compare_reports(
     min_dimension_rates: Mapping[str, float] | None = None,
 ) -> dict:
     """Reject lost trial or assertion passes and optionally enforce dimension floors."""
-    if not math.isfinite(min_pass_rate) or not 0 <= min_pass_rate <= 1:
+    # Reject booleans and non-numeric configuration values, as for dimension floors.
+    if type(min_pass_rate) not in (int, float) or not 0 <= min_pass_rate <= 1:
         raise ValueError("minimum pass rate must be between 0 and 1")
     if min_dimension_rates is not None and not isinstance(min_dimension_rates, Mapping):
         raise ValueError("minimum dimension rates must map dimension names to rates")

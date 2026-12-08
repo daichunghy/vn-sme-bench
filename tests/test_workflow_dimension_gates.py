@@ -94,6 +94,21 @@ class WorkflowDimensionGateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "dimensions differ between trials"):
             compare_reports(self.baseline, self.candidate, min_dimension_rates={"authority": 0.0})
 
+    def test_aggregate_threshold_rejects_invalid_configuration(self):
+        # False previously behaved as a zero floor; strings/None raised TypeError.
+        # A malformed configuration must be rejected before comparing trial reports.
+        for value in (False, True, None, "0.5", [], -0.01, 1.01,
+                      float("inf"), float("-inf"), float("nan"), 10 ** 400):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "between 0 and 1"):
+                compare_reports(self.baseline, self.candidate, min_pass_rate=value)
+
+    def test_valid_aggregate_thresholds_preserve_gate_decisions(self):
+        for floor, expected in ((0, True), (0.5, True), (1, False), (1.0, False)):
+            with self.subTest(floor=floor):
+                compared = compare_reports(self.baseline, self.candidate, min_pass_rate=floor)
+                self.assertIs(compared["passed"], expected)
+                self.assertEqual(compared["pass_rate"], 0.5)
+
     def test_invalid_rates_are_rejected(self):
         for value in (True, -0.01, 1.01, "0.9", float("inf"), float("nan")):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, "between 0 and 1"):
