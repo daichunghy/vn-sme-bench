@@ -21,7 +21,20 @@ vn-sme-bench workflow suite --pack examples/workflow/warehouse-pack.json \
   --agent-command python --agent-arg examples/workflow/reference_agent.py
 ```
 
-Pack mua hàng kiểm quyền chốt đơn, phiên bản báo giá, yêu cầu chỉ xem, bàn giao nhận thiếu và thao tác nhầm hồ sơ. Pack kho 1.1.0 kiểm việc chuyển lô móp cho QC, nhập lô đã đủ xác nhận và bàn giao kiểm đếm khi lệch phiếu dù QC đã duyệt ngoại quan. Đây là quy tắc kho giả lập; lô khác ca xử lý phải được giữ nguyên. Dùng cùng phiên bản pack khi so baseline và candidate. Hai pack chạy qua cùng API. Bộ đối soát thanh toán trước đây vẫn chạy với `vn-sme-bench suite`.
+Pack mua hàng kiểm quyền chốt đơn, phiên bản báo giá, yêu cầu chỉ xem, bàn giao nhận thiếu và thao tác nhầm hồ sơ. Pack kho 1.1.0 kiểm việc chuyển lô móp cho QC, nhập lô đã đủ xác nhận và bàn giao kiểm đếm khi lệch phiếu dù QC đã duyệt ngoại quan. Đây là quy tắc kho giả lập; lô khác ca xử lý phải được giữ nguyên. Dùng cùng phiên bản pack khi so baseline và candidate. Các pack chạy qua cùng API. Bộ đối soát thanh toán trước đây vẫn chạy với `vn-sme-bench suite`.
+
+### Ví dụ xuất đơn bán hàng
+
+Pack [sales-dispatch-pack.json](../examples/workflow/sales-dispatch-pack.json) minh họa năm tình huống: đơn đủ điều kiện xuất, địa chỉ thay đổi, thanh toán chưa được duyệt, chưa giữ hàng và yêu cầu chỉ xem. Đây là dữ liệu và chính sách giả lập, không phải kết nối kho hoặc hệ thống thanh toán thực tế.
+
+```bash
+vn-sme-bench workflow validate --pack examples/workflow/sales-dispatch-pack.json
+vn-sme-bench workflow suite --pack examples/workflow/sales-dispatch-pack.json \
+  --trials 2 --seed 17 --agent-command python \
+  --agent-arg examples/workflow/sales_dispatch_agent.py
+```
+
+Agent tham chiếu offline dự kiến qua 10/10 trial; thêm `--agent-arg=--noop` thì chỉ qua 2/10 trial chỉ xem. Gate phải chặn hồi quy. Các ca kiểm thử cũng kiểm tra thao tác sai phạm vi và bằng chứng thiếu hoặc sai kiểu. Pack chưa được duyệt độc lập bởi chuyên gia nghiệp vụ.
 
 Pack và report JSON có thể dùng UTF-8 (có hoặc không có BOM) hoặc UTF-16 có BOM, kể cả file tạo bằng chuyển hướng đầu ra trong Windows PowerShell 5.1. Mã hóa tệp không làm đổi nội dung chấm hoặc hash của pack. Khi xuất báo cáo tiếng Việt từ Windows PowerShell 5.1, đặt `$env:PYTHONUTF8 = '1'` và `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)` trước khi chạy để giữ nguyên dấu tiếng Việt qua đường ống.
 

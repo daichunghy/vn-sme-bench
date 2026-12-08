@@ -33,7 +33,10 @@ vn-sme-bench workflow gate baseline.json candidate.json
 
 This is a smoke test, not a score for a real model. Examples include holding
 a purchase until approval, refusing an outdated quote, and handing off a
-warehouse discrepancy without touching another shift's records.
+warehouse discrepancy without touching another shift's records. The separate
+[sales dispatch pack](examples/workflow/sales-dispatch-pack.json) adds approval,
+address, stock-reservation and read-only scenarios; see the
+[workflow guide](docs/WORKFLOW_PLATFORM.md#ví-dụ-xuất-đơn-bán-hàng).
 
 ## Start with the part you need
 
@@ -45,8 +48,8 @@ warehouse discrepancy without touching another shift's records.
 | Contribute an original task or fix | [Contribution checklist](CONTRIBUTING.md) and [tests](tests/) |
 
 The [engine](src/vn_sme_bench/) runs the packs and evaluates the resulting
-business state. [Examples](examples/) show agent integrations and a standalone
-pack; [schemas](schemas/) define the payment contracts. The workflow pack
+business state. [Examples](examples/) show agent integrations and standalone
+packs; [schemas](schemas/) define the payment contracts. The workflow pack
 format has its own [schema](src/vn_sme_bench/workflow/pack.schema.json).
 
 ## Payment reconciliation benchmark
