@@ -103,3 +103,24 @@ class WorkflowDimensionGateTests(unittest.TestCase):
                 )
                 self.assertEqual(invalid.returncode, 2, invalid.stderr)
                 self.assertIn(error, invalid.stderr)
+
+    def test_cli_identifies_which_report_has_incomplete_trials(self):
+        with TemporaryDirectory() as directory:
+            complete = Path(directory) / "complete.json"
+            incomplete = Path(directory) / "incomplete.json"
+            complete.write_text(json.dumps(self.baseline), encoding="utf-8")
+            partial = deepcopy(self.baseline)
+            partial["runs"].pop()
+            incomplete.write_text(json.dumps(partial), encoding="utf-8")
+            for role, paths in (
+                ("baseline", (incomplete, complete)),
+                ("candidate", (complete, incomplete)),
+            ):
+                with self.subTest(role=role):
+                    result = subprocess.run(
+                        [sys.executable, "-m", "vn_sme_bench.cli", "workflow", "gate", *map(str, paths)],
+                        text=True, capture_output=True, timeout=30,
+                    )
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn(f"{role} report: invalid workflow report coverage", result.stderr)
