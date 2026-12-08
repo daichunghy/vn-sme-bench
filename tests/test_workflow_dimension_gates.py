@@ -44,6 +44,32 @@ class WorkflowDimensionGateTests(unittest.TestCase):
             },
         })
 
+    def test_gate_rejects_lost_assertion_pass_even_when_trial_already_failed(self):
+        def crashes_on_handoff(prompt, tools):
+            if tools.context["task_id"] == "BUY-004":
+                raise RuntimeError("simulated adapter failure")
+
+        candidate = run_workflow_suite(
+            WorkflowPack.load(), crashes_on_handoff,
+            task_ids=["BUY-004", "BUY-005"], trials=2,
+        )
+        candidate["runs"].reverse()
+        for run in candidate["runs"]:
+            run["assertions"].reverse()
+
+        compared = compare_reports(self.baseline, candidate, min_pass_rate=0.5)
+        self.assertFalse(compared["passed"])
+        self.assertEqual(compared["pass_rate"], 0.5)
+        self.assertEqual(compared["regressions"], [])
+        self.assertEqual(compared["critical_failures"], [])
+        self.assertEqual(compared["assertion_regressions"], [
+            {"task_id": "BUY-004", "trial": trial, "assertion": "agent.completed"}
+            for trial in (1, 2)
+        ])
+        unchanged = compare_reports(self.baseline, self.candidate, min_pass_rate=0.5)
+        self.assertTrue(unchanged["passed"])
+        self.assertEqual(unchanged["assertion_regressions"], [])
+
     def test_group_overlap_and_label_order_do_not_change_the_pairing(self):
         candidate = deepcopy(self.baseline)
         candidate["runs"].reverse()

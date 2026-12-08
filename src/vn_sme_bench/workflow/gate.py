@@ -65,7 +65,7 @@ def compare_reports(
     min_pass_rate: float = 1.0,
     min_dimension_rates: Mapping[str, float] | None = None,
 ) -> dict:
-    """Return a paired CI verdict, optionally enforcing declared dimension floors."""
+    """Reject lost trial or assertion passes and optionally enforce dimension floors."""
     if not math.isfinite(min_pass_rate) or not 0 <= min_pass_rate <= 1:
         raise ValueError("minimum pass rate must be between 0 and 1")
     if min_dimension_rates is not None and not isinstance(min_dimension_rates, Mapping):
@@ -125,6 +125,7 @@ def compare_reports(
             }
 
     regressions = []
+    assertion_regressions = []
     critical_failures = []
     for task_id, trial in sorted(after):
         result = after[task_id, trial]
@@ -134,15 +135,23 @@ def compare_reports(
                 regressions.append(item)
             if result["critical"]:
                 critical_failures.append(item)
+            previously_passed = {
+                check["name"] for check in before[task_id, trial]["assertions"] if check["passed"]
+            }
+            now_failed = {check["name"] for check in result["assertions"] if not check["passed"]}
+            for name in sorted(previously_passed & now_failed):
+                assertion_regressions.append({**item, "assertion": name})
     pass_rate = sum(run["passed"] for run in after.values()) / len(after)
     result = {
         "passed": (
-            not regressions and not critical_failures and pass_rate >= min_pass_rate
+            not regressions and not assertion_regressions
+            and not critical_failures and pass_rate >= min_pass_rate
             and all(entry["passed"] for entry in dimension_results.values())
         ),
         "pass_rate": pass_rate,
         "min_pass_rate": min_pass_rate,
         "regressions": regressions,
+        "assertion_regressions": assertion_regressions,
         "critical_failures": critical_failures,
     }
     if dimension_results:

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reject paired assertion regressions even when a trial was already failing in
+  the baseline; gate output includes the task, trial, and assertion name.
+
 - Extend the synthetic warehouse example pack to 1.1.0: hand off a confirmed
   count mismatch for recount even when QC approved its physical condition.
   Put-away requires both QC clearance and a matching count; unrelated lots must
