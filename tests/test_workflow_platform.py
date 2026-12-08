@@ -220,6 +220,44 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "assertion"):
             compare_reports(self.baseline, invalid)
 
+    def test_gate_rejects_assertion_flags_inconsistent_with_observed_values(self):
+        invalid = deepcopy(self.candidate)
+        for run in invalid["runs"]:
+            for check in run["assertions"]:
+                check["passed"] = True
+            run["passed"] = True
+        with self.assertRaisesRegex(ValueError, "candidate report: invalid assertion results"):
+            compare_reports(self.baseline, invalid)
+
+    def test_gate_rejects_missing_assertion_evidence_in_either_report(self):
+        for role in ("baseline", "candidate"):
+            for field in ("expected", "actual"):
+                with self.subTest(role=role, field=field):
+                    before, after = deepcopy(self.baseline), deepcopy(self.candidate)
+                    report = before if role == "baseline" else after
+                    del report["runs"][0]["assertions"][0][field]
+                    with self.assertRaisesRegex(ValueError, f"{role} report: invalid assertion results"):
+                        compare_reports(before, after)
+
+    def test_gate_rejects_changed_expectations_even_when_assertions_appear_to_pass(self):
+        altered = deepcopy(self.candidate)
+        for run in altered["runs"]:
+            for check in run["assertions"]:
+                check["expected"] = deepcopy(check["actual"])
+                check["passed"] = True
+            run["passed"] = True
+        with self.assertRaisesRegex(ValueError, "reports differ in expected value"):
+            compare_reports(self.baseline, altered)
+
+        with TemporaryDirectory() as workspace:
+            baseline, candidate = (Path(workspace) / name for name in ("baseline.json", "candidate.json"))
+            baseline.write_text(json.dumps(self.baseline), encoding="utf-8")
+            candidate.write_text(json.dumps(altered), encoding="utf-8")
+            result = cli("workflow", "gate", str(baseline), str(candidate))
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("reports differ in expected value", result.stderr)
+
     def test_gate_cli_exit_status_distinguishes_regression_and_incompatible_reports(self):
         with TemporaryDirectory() as workspace:
             paths = [Path(workspace) / name for name in ("baseline.json", "candidate.json")]
