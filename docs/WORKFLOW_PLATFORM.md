@@ -23,6 +23,8 @@ vn-sme-bench workflow suite --pack examples/workflow/warehouse-pack.json \
 
 Pack mua hàng kiểm quyền chốt đơn, phiên bản báo giá, yêu cầu chỉ xem, bàn giao nhận thiếu và thao tác nhầm hồ sơ. Pack kho 1.1.0 kiểm việc chuyển lô móp cho QC, nhập lô đã đủ xác nhận và bàn giao kiểm đếm khi lệch phiếu dù QC đã duyệt ngoại quan. Đây là quy tắc kho giả lập; lô khác ca xử lý phải được giữ nguyên. Dùng cùng phiên bản pack khi so baseline và candidate. Hai pack chạy qua cùng API. Bộ đối soát thanh toán trước đây vẫn chạy với `vn-sme-bench suite`.
 
+Pack và report JSON có thể dùng UTF-8 (có hoặc không có BOM) hoặc UTF-16 có BOM, kể cả file tạo bằng chuyển hướng đầu ra trong Windows PowerShell 5.1. Mã hóa tệp không làm đổi nội dung chấm hoặc hash của pack. Khi xuất báo cáo tiếng Việt từ Windows PowerShell 5.1, đặt `$env:PYTHONUTF8 = '1'` và `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)` trước khi chạy để giữ nguyên dấu tiếng Việt qua đường ống.
+
 ## Viết pack riêng
 
 Sao chép [pack kho](../examples/workflow/warehouse-pack.json), đổi mã và phiên bản, rồi khai báo chính sách công ty, thao tác và dữ liệu từng tình huống. [Workflow Pack JSON Schema](../src/vn_sme_bench/workflow/pack.schema.json) mô tả định dạng có thể dùng với trình soạn thảo.
