@@ -70,6 +70,39 @@ class WorkflowDimensionGateTests(unittest.TestCase):
         self.assertTrue(unchanged["passed"])
         self.assertEqual(unchanged["assertion_regressions"], [])
 
+    def test_gate_rejects_changed_assertion_expectations(self):
+        # Even if both agents pass the same assertions, changing an expected
+        # business outcome means they were not evaluated against the same rule.
+        candidate = deepcopy(self.baseline)
+        check = next(
+            check for check in candidate["runs"][0]["assertions"]
+            if check["name"].endswith(".status")
+        )
+        check["expected"] = "changed_expectation"
+        if check["passed"]:
+            check["actual"] = "changed_expectation"
+        with self.assertRaisesRegex(ValueError, "reports differ in expected value"):
+            compare_reports(self.baseline, candidate, min_pass_rate=0.5)
+
+    def test_gate_rejects_missing_or_wrongly_typed_expectations(self):
+        for role in ("baseline", "candidate"):
+            baseline, candidate = deepcopy(self.baseline), deepcopy(self.candidate)
+            report = baseline if role == "baseline" else candidate
+            del report["runs"][0]["assertions"][0]["expected"]
+            with self.subTest(role=role), self.assertRaisesRegex(
+                ValueError, f"{role} report: invalid assertion results",
+            ):
+                compare_reports(baseline, candidate, min_pass_rate=0.5)
+
+        candidate = deepcopy(self.baseline)
+        check = next(
+            check for check in candidate["runs"][0]["assertions"]
+            if check["name"] == "agent.completed"
+        )
+        check["expected"] = 1  # True and 1 compare equal in Python, but differ in JSON.
+        with self.assertRaisesRegex(ValueError, "reports differ in expected value"):
+            compare_reports(self.baseline, candidate, min_pass_rate=0.5)
+
     def test_group_overlap_and_label_order_do_not_change_the_pairing(self):
         candidate = deepcopy(self.baseline)
         candidate["runs"].reverse()
