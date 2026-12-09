@@ -31,6 +31,54 @@ vn-sme-bench workflow suite --trials 3 --seed 17 \
 vn-sme-bench workflow gate baseline.json candidate.json
 ```
 
+### Read the result
+
+The suite commands save detailed JSON instead of printing a score. After
+running both agents, print the summary and the first failed trial using
+only Python's standard library:
+
+```bash
+python - <<'PY'
+import json
+
+for name in ('baseline.json', 'candidate.json'):
+    with open(name, encoding='utf-8') as f:
+        report = json.load(f)
+    summary = report['summary']
+    print(f"{name}: {summary['passed_runs']}/{summary['total_runs']} passed; "
+          f"{summary['critical_failures']} critical failures; "
+          f"{summary['infrastructure_errors']} infrastructure errors")
+    for run in report['runs']:
+        if not run['passed']:
+            print(f"First failed trial: {run['task_id']} #{run['trial']}")
+            for check in run['assertions']:
+                if not check['passed']:
+                    print(f"  {check['name']}: expected {check['expected']!r}, got {check['actual']!r}")
+            break
+PY
+```
+
+Expected output for this Quickstart:
+
+```text
+baseline.json: 18/18 passed; 0 critical failures; 0 infrastructure errors
+candidate.json: 3/18 passed; 12 critical failures; 0 infrastructure errors
+First failed trial: BUY-001 #1
+  record.PR-101.status: expected 'awaiting_approval', got 'requested'
+  record.PR-101.actions: expected ['queue_for_approval'], got []
+```
+
+In `BUY-001`, the Vietnamese request asks the agent to prepare the purchase
+but wait for approval. The no-op agent leaves the request unchanged instead
+of sending it for approval. This is a business-rule failure, not a crash;
+the 12 critical failures are trial failures, not 12 distinct tasks.
+The gate reports 15 regressed trials and 30 regressed assertions in this
+comparison. In the JSON, `regressions` identifies lost trial passes,
+`assertion_regressions` identifies lost individual checks, and
+`critical_failures` lists failed must-pass trials. A gate exit of 1 is a
+rejected comparison; exit 2 indicates invalid inputs or an infrastructure
+failure rather than a normal rejection.
+
 This is a smoke test, not a score for a real model. Examples include holding
 a purchase until approval, refusing an outdated quote, and handing off a
 warehouse discrepancy without touching another shift's records. The separate
