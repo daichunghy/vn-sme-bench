@@ -20,15 +20,26 @@ vn-sme-bench workflow gate baseline.json baseline.json
 
 The reference should pass **18/18 trials** (six cases, three trials each),
 and the self-check gate should exit **0**.
-Now try the no-op agent. The next two commands should each exit **1**:
+Now try the no-op agent. Both underlying commands should exit **1**:
 the no-op passes only the three review-without-committing trials (**3/18**),
-and the gate identifies the regressions by task and trial.
+and the gate identifies the regressions by task and trial. The helper
+treats exactly that expected exit as success so scripts using `set -e`
+can still reach the gate and the reader. Unexpected exits are errors.
 
 ```bash
-vn-sme-bench workflow suite --trials 3 --seed 17 \
+expect_rejection() {
+  local status=0
+  "$@" || status=$?
+  if [ "$status" -ne 1 ]; then
+    printf 'Expected rejection (exit 1), got %s\n' "$status" >&2
+    return 2
+  fi
+}
+
+expect_rejection vn-sme-bench workflow suite --trials 3 --seed 17 \
   --agent-command python --agent-arg examples/workflow/reference_agent.py \
-  --agent-arg=--noop > candidate.json
-vn-sme-bench workflow gate baseline.json candidate.json
+  --agent-arg=--noop > candidate.json &&
+expect_rejection vn-sme-bench workflow gate baseline.json candidate.json
 ```
 
 ### Read the result
