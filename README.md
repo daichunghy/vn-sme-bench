@@ -2,7 +2,9 @@
 
 A deterministic benchmark foundation for AI agents performing Vietnamese SME operating workflows.
 
-## Quickstart: catch a bad agent before rollout
+## Quickstart: compare two offline agents
+
+This is a smoke test, not a score for a real model.
 
 Run a synthetic Vietnamese procurement workflow with two offline agents: the
 bundled reference and a no-op that takes no action. No model API key or real
@@ -31,7 +33,7 @@ vn-sme-bench workflow suite --trials 3 --seed 17 \
 vn-sme-bench workflow gate baseline.json candidate.json
 ```
 
-This is a smoke test, not a score for a real model. Examples include holding
+Examples include holding
 a purchase until approval, refusing an outdated quote, and handing off a
 warehouse discrepancy without touching another shift's records. The separate
 [sales dispatch pack](examples/workflow/sales-dispatch-pack.json) adds approval,
