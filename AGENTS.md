@@ -11,7 +11,7 @@ Deterministic benchmark foundation for AI agents performing Vietnamese SME opera
 - Use synthetic data only. Never commit real customer, bank, invoice, credential, or personal data.
 - Keep benchmark evaluation deterministic and reproducible (seeded offline smoke tests must not require live API keys).
 
-## Checks (Python 3.11+)
+## Setup, build and tests (Python 3.11+)
 
 ```bash
 python -m pip install -e ".[dev]"
