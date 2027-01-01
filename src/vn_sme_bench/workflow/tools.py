@@ -8,7 +8,7 @@ from typing import Any
 
 from ..environment import BusinessRuleError
 from ..tools import ToolCallError
-from .pack import missing_evidence
+from .pack import missing_evidence, same_json_value
 
 
 class WorkflowTools:
@@ -104,4 +104,4 @@ class WorkflowTools:
 
 
 def _check(name: str, expected: Any, actual: Any) -> dict:
-    return {"name": name, "passed": expected == actual, "expected": expected, "actual": actual}
+    return {"name": name, "passed": same_json_value(expected, actual), "expected": expected, "actual": actual}

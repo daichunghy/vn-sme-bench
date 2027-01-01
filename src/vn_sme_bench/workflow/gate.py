@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from .pack import same_json_value
+
 
 def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
     try:
@@ -38,7 +40,7 @@ def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
                     or not {"name", "passed", "expected", "actual"} <= check.keys()
                     or type(check["passed"]) is not bool
                     or not isinstance(check["name"], str)
-                    or check["passed"] != (check["expected"] == check["actual"])
+                    or check["passed"] != same_json_value(check["expected"], check["actual"])
                     for check in checks
                 )
                 or len({check["name"] for check in checks}) != len(checks)
@@ -87,7 +89,7 @@ def compare_reports(
     if not isinstance(baseline, dict) or not isinstance(candidate, dict):
         raise ValueError("invalid workflow report")
     for field in fields:
-        if field not in baseline or field not in candidate or baseline[field] != candidate[field]:
+        if field not in baseline or field not in candidate or not same_json_value(baseline[field], candidate[field]):
             raise ValueError(f"reports differ in {field}")
 
     before = _index(baseline, role="baseline")
@@ -104,7 +106,7 @@ def compare_reports(
             raise ValueError(f"reports contain different assertions for {key[0]} trial {key[1]}")
         for name, expected in before_checks.items():
             other = after_checks[name]
-            if type(expected) is not type(other) or expected != other:
+            if not same_json_value(expected, other):
                 raise ValueError(
                     f"reports differ in expected value for {name} in {key[0]} trial {key[1]}"
                 )

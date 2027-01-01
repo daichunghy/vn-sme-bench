@@ -229,6 +229,46 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "candidate report: invalid assertion results"):
             compare_reports(self.baseline, invalid)
 
+    def test_gate_rejects_numeric_agent_completion_instead_of_boolean(self):
+        for role in ("baseline", "candidate"):
+            before = deepcopy(self.baseline)
+            after = deepcopy(self.baseline)
+            malformed = before if role == "baseline" else after
+            malformed["runs"][0]["assertions"][0]["actual"] = 1
+            with self.subTest(role=role), self.assertRaisesRegex(
+                ValueError, f"{role} report: invalid assertion results"
+            ):
+                compare_reports(before, after)
+
+    def test_gate_cli_rejects_numeric_agent_completion(self):
+        malformed = deepcopy(self.baseline)
+        malformed["runs"][0]["assertions"][0]["actual"] = 1
+        with TemporaryDirectory() as workspace:
+            paths = [Path(workspace) / name for name in ("baseline.json", "candidate.json")]
+            paths[0].write_text(json.dumps(self.baseline), encoding="utf-8")
+            paths[1].write_text(json.dumps(malformed), encoding="utf-8")
+            result = cli("workflow", "gate", *map(str, paths))
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("candidate report: invalid assertion results", result.stderr)
+
+    def test_gate_rejects_type_changed_paired_metadata(self):
+        before = run_workflow_suite(
+            WorkflowPack.load(), approval_agent, task_ids=["BUY-001"], seed=1,
+        )
+        after = deepcopy(before)
+        after["seed_base"] = True
+        with self.assertRaisesRegex(ValueError, "reports differ in seed_base"):
+            compare_reports(before, after)
+
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        before["adapter_configuration"] = {
+            "protocol": "vn-sme-bench-agent-v1", "timeout_seconds": 30, "max_tool_calls": 1,
+        }
+        after["adapter_configuration"] = dict(before["adapter_configuration"], max_tool_calls=True)
+        with self.assertRaisesRegex(ValueError, "reports differ in adapter_configuration"):
+            compare_reports(before, after)
+
     def test_gate_rejects_missing_assertion_evidence_in_either_report(self):
         for role in ("baseline", "candidate"):
             for field in ("expected", "actual"):
