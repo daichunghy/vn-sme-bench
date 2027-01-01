@@ -9,7 +9,7 @@ from typing import Protocol
 from .. import __version__
 from ..agent import AgentStartupError
 from ..stdio import StdioAgent
-from .pack import WorkflowPack, digest
+from .pack import WorkflowPack, digest, workflow_trial_seed
 from .tools import WorkflowTools, _check
 
 
@@ -45,7 +45,7 @@ def run_workflow_suite(
     for task_id in selected:
         task = tasks[task_id]
         for trial in range(1, trials + 1):
-            trial_seed = int(digest([identity["id"], task_id, seed, trial])[:8], 16)
+            trial_seed = workflow_trial_seed(identity["id"], task_id, seed, trial)
             context = {"pack_id": identity["id"], "task_id": task_id, "trial": trial, "seed": trial_seed}
             tools = WorkflowTools(task["records"], actions, pack.policy, context)
             started = monotonic_ns()

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from .pack import same_json_value
+from .pack import same_json_value, workflow_trial_seed
 
 
 def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
@@ -20,6 +20,12 @@ def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
             or not isinstance(report["runs"], list) or len(report["runs"]) != len(selected) * trials
         ):
             raise ValueError("invalid workflow report coverage")
+        pack_id = report["pack"]["id"]
+        if not isinstance(pack_id, str) or not pack_id.strip():
+            raise ValueError("invalid pack id")
+        base_seed = report["seed_base"]
+        if type(base_seed) is not int:
+            raise ValueError("invalid seed_base")
         indexed = {}
         for run in report["runs"]:
             task_id, trial = run["task_id"], run["trial"]
@@ -30,6 +36,10 @@ def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
                 or type(run["seed"]) is not int or not isinstance(run["initial_state_hash"], str)
             ):
                 raise ValueError("invalid or duplicate workflow trial")
+            if run.get("pack_id") != pack_id:
+                raise ValueError(f"invalid pack_id for {task_id} trial {trial}")
+            if run["seed"] != workflow_trial_seed(pack_id, task_id, base_seed, trial):
+                raise ValueError(f"invalid trial seed for {task_id} trial {trial}")
             if run["infrastructure_error"] is not None:
                 raise ValueError(f"infrastructure error in {task_id} trial {trial}")
             checks = run["assertions"]
@@ -47,6 +57,14 @@ def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
                 or run["passed"] != all(check["passed"] for check in checks)
             ):
                 raise ValueError(f"invalid assertion results in {task_id} trial {trial}")
+            completion = next((check for check in checks if check["name"] == "agent.completed"), None)
+            agent_error = run["agent_error"]
+            if (
+                agent_error is not None and (not isinstance(agent_error, str) or not agent_error)
+                or completion is None or completion["expected"] is not True
+                or completion["actual"] is not (agent_error is None)
+            ):
+                raise ValueError(f"invalid agent.completed evidence in {task_id} trial {trial}")
             indexed[key] = run
     except (KeyError, TypeError) as exc:
         raise ValueError(f"{role} report: invalid workflow report") from exc
@@ -111,20 +129,20 @@ def compare_reports(
                     f"reports differ in expected value for {name} in {key[0]} trial {key[1]}"
                 )
 
+    # Dimension labels are part of report comparability even when no floor
+    # is requested. Never compute dimension rates from relabeled trials.
     dimension_results = {}
+    buckets: dict[str, list[bool]] = {name: [] for name in floors}
+    task_labels: dict[str, set[str]] = {}
+    for (task_id, trial), run in after.items():
+        labels = _dimension_labels(run, task_id, trial)
+        if labels != _dimension_labels(before[(task_id, trial)], task_id, trial):
+            raise ValueError(f"reports differ in dimensions for {task_id} trial {trial}")
+        if labels != task_labels.setdefault(task_id, labels):
+            raise ValueError(f"dimensions differ between trials for {task_id}")
+        for name in labels & floors.keys():
+            buckets[name].append(run["passed"])
     if floors:
-        # Read the same paired trials used by the aggregate gate, not a summary
-        # supplied by either adapter. One trial may contribute to multiple dimensions.
-        buckets: dict[str, list[bool]] = {name: [] for name in floors}
-        task_labels: dict[str, set[str]] = {}
-        for (task_id, trial), run in after.items():
-            labels = _dimension_labels(run, task_id, trial)
-            if labels != _dimension_labels(before[(task_id, trial)], task_id, trial):
-                raise ValueError(f"reports differ in dimensions for {task_id} trial {trial}")
-            if labels != task_labels.setdefault(task_id, labels):
-                raise ValueError(f"dimensions differ between trials for {task_id}")
-            for name in labels & floors.keys():
-                buckets[name].append(run["passed"])
         for name, minimum in sorted(floors.items()):
             outcomes = buckets[name]
             if not outcomes:

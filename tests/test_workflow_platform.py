@@ -269,6 +269,53 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reports differ in adapter_configuration"):
             compare_reports(before, after)
 
+    def test_gate_rejects_agent_error_inconsistent_with_completion(self):
+        after = deepcopy(self.baseline)
+        after["runs"][0]["agent_error"] = "RuntimeError"
+        with self.assertRaisesRegex(ValueError, "agent.completed"):
+            compare_reports(self.baseline, after)
+
+    def test_gate_requires_completion_evidence_even_in_both_reports(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            report["runs"][0]["assertions"] = [
+                check for check in report["runs"][0]["assertions"] if check["name"] != "agent.completed"
+            ]
+        with self.assertRaisesRegex(ValueError, "agent.completed"):
+            compare_reports(before, after)
+
+    def test_gate_recomputes_trial_seed_from_report_inputs(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            report["runs"][0]["seed"] += 1
+        with self.assertRaisesRegex(ValueError, "trial seed"):
+            compare_reports(before, after)
+
+    def test_gate_rejects_run_from_another_pack(self):
+        after = deepcopy(self.baseline)
+        after["runs"][0]["pack_id"] = "other-pack"
+        with self.assertRaisesRegex(ValueError, "pack_id"):
+            compare_reports(self.baseline, after)
+
+    def test_gate_validates_equal_but_invalid_seed_base(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        before["seed_base"] = after["seed_base"] = True
+        with self.assertRaisesRegex(ValueError, "seed_base"):
+            compare_reports(before, after)
+
+    def test_gate_requires_matching_dimensions_without_floors(self):
+        after = deepcopy(self.baseline)
+        after["runs"][0]["dimensions"] = ["unrelated-dimension"]
+        with self.assertRaisesRegex(ValueError, "reports differ in dimensions"):
+            compare_reports(self.baseline, after)
+
+    def test_gate_requires_consistent_task_dimensions_without_floors(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            report["runs"][0]["dimensions"] = ["unrelated-dimension"]
+        with self.assertRaisesRegex(ValueError, "dimensions differ between trials"):
+            compare_reports(before, after)
+
     def test_gate_rejects_missing_assertion_evidence_in_either_report(self):
         for role in ("baseline", "candidate"):
             for field in ("expected", "actual"):

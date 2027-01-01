@@ -44,6 +44,11 @@ def digest(value: Any) -> str:
     return sha256(data.encode("utf-8")).hexdigest()
 
 
+def workflow_trial_seed(pack_id: str, task_id: str, base_seed: int, trial: int) -> int:
+    """Derive the same trial seed for the runner and report validator."""
+    return int(digest([pack_id, task_id, base_seed, trial])[:8], 16)
+
+
 def same_json_value(left: Any, right: Any) -> bool:
     """Compare JSON values without Python's boolean/number type coercion."""
     if type(left) is not type(right):
