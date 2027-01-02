@@ -44,6 +44,26 @@ def digest(value: Any) -> str:
     return sha256(data.encode("utf-8")).hexdigest()
 
 
+def workflow_trial_seed(pack_id: str, task_id: str, base_seed: int, trial: int) -> int:
+    """Derive the same trial seed for the runner and report validator."""
+    return int(digest([pack_id, task_id, base_seed, trial])[:8], 16)
+
+
+def same_json_value(left: Any, right: Any) -> bool:
+    """Compare JSON values without Python's boolean/number type coercion."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(
+            same_json_value(left[key], right[key]) for key in left
+        )
+    if isinstance(left, list):
+        return len(left) == len(right) and all(
+            same_json_value(a, b) for a, b in zip(left, right)
+        )
+    return left == right
+
+
 def missing_evidence(actual: dict[str, Any], required: dict[str, Any]) -> list[str]:
     return sorted(
         key for key, value in required.items()

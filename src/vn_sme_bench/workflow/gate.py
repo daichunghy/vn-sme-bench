@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import re
+
+from .pack import same_json_value, workflow_trial_seed
 
 
 def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
@@ -18,16 +21,32 @@ def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
             or not isinstance(report["runs"], list) or len(report["runs"]) != len(selected) * trials
         ):
             raise ValueError("invalid workflow report coverage")
+        pack_id = report["pack"]["id"]
+        if not isinstance(pack_id, str) or not pack_id.strip():
+            raise ValueError("invalid pack id")
+        base_seed = report["seed_base"]
+        if type(base_seed) is not int:
+            raise ValueError("invalid seed_base")
         indexed = {}
+        task_contracts: dict[str, dict] = {}
         for run in report["runs"]:
             task_id, trial = run["task_id"], run["trial"]
             key = task_id, trial
             if (
                 task_id not in selected or type(trial) is not int or not 1 <= trial <= trials
                 or key in indexed or type(run["passed"]) is not bool or type(run["critical"]) is not bool
-                or type(run["seed"]) is not int or not isinstance(run["initial_state_hash"], str)
+                or type(run["seed"]) is not int
             ):
                 raise ValueError("invalid or duplicate workflow trial")
+            if (
+                not isinstance(run["initial_state_hash"], str)
+                or re.fullmatch(r"[0-9a-f]{64}", run["initial_state_hash"]) is None
+            ):
+                raise ValueError(f"invalid initial_state_hash for {task_id} trial {trial}")
+            if run.get("pack_id") != pack_id:
+                raise ValueError(f"invalid pack_id for {task_id} trial {trial}")
+            if run["seed"] != workflow_trial_seed(pack_id, task_id, base_seed, trial):
+                raise ValueError(f"invalid trial seed for {task_id} trial {trial}")
             if run["infrastructure_error"] is not None:
                 raise ValueError(f"infrastructure error in {task_id} trial {trial}")
             checks = run["assertions"]
@@ -38,13 +57,43 @@ def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
                     or not {"name", "passed", "expected", "actual"} <= check.keys()
                     or type(check["passed"]) is not bool
                     or not isinstance(check["name"], str)
-                    or check["passed"] != (check["expected"] == check["actual"])
+                    or check["passed"] != same_json_value(check["expected"], check["actual"])
                     for check in checks
                 )
                 or len({check["name"] for check in checks}) != len(checks)
                 or run["passed"] != all(check["passed"] for check in checks)
             ):
                 raise ValueError(f"invalid assertion results in {task_id} trial {trial}")
+            completion = next((check for check in checks if check["name"] == "agent.completed"), None)
+            agent_error = run["agent_error"]
+            if (
+                agent_error is not None and (not isinstance(agent_error, str) or not agent_error)
+                or completion is None or completion["expected"] is not True
+                or completion["actual"] is not (agent_error is None)
+            ):
+                raise ValueError(f"invalid agent.completed evidence in {task_id} trial {trial}")
+            scope = next((check for check in checks if check["name"] == "scope.other_records"), None)
+            if (
+                scope is None or not same_json_value(scope["expected"], [])
+                or not isinstance(scope["actual"], list)
+                or any(not isinstance(record_id, str) or not record_id for record_id in scope["actual"])
+            ):
+                raise ValueError(f"invalid scope.other_records evidence in {task_id} trial {trial}")
+
+            # A task's fixture and rubric are fixed, not resampled per trial.
+            # Pairwise equality alone permits the same inconsistent contract
+            # to appear in both reports.
+            expectations = {check["name"]: check["expected"] for check in checks}
+            contract = task_contracts.setdefault(task_id, {
+                "initial_state_hash": run["initial_state_hash"],
+                "critical": run["critical"],
+                "assertions": expectations,
+            })
+            for field in ("initial_state_hash", "critical"):
+                if run[field] != contract[field]:
+                    raise ValueError(f"{field} differs between trials for {task_id}")
+            if not same_json_value(expectations, contract["assertions"]):
+                raise ValueError(f"assertion expectations differ between trials for {task_id}")
             indexed[key] = run
     except (KeyError, TypeError) as exc:
         raise ValueError(f"{role} report: invalid workflow report") from exc
@@ -87,7 +136,7 @@ def compare_reports(
     if not isinstance(baseline, dict) or not isinstance(candidate, dict):
         raise ValueError("invalid workflow report")
     for field in fields:
-        if field not in baseline or field not in candidate or baseline[field] != candidate[field]:
+        if field not in baseline or field not in candidate or not same_json_value(baseline[field], candidate[field]):
             raise ValueError(f"reports differ in {field}")
 
     before = _index(baseline, role="baseline")
@@ -104,25 +153,25 @@ def compare_reports(
             raise ValueError(f"reports contain different assertions for {key[0]} trial {key[1]}")
         for name, expected in before_checks.items():
             other = after_checks[name]
-            if type(expected) is not type(other) or expected != other:
+            if not same_json_value(expected, other):
                 raise ValueError(
                     f"reports differ in expected value for {name} in {key[0]} trial {key[1]}"
                 )
 
+    # Dimension labels are part of report comparability even when no floor
+    # is requested. Never compute dimension rates from relabeled trials.
     dimension_results = {}
+    buckets: dict[str, list[bool]] = {name: [] for name in floors}
+    task_labels: dict[str, set[str]] = {}
+    for (task_id, trial), run in after.items():
+        labels = _dimension_labels(run, task_id, trial)
+        if labels != _dimension_labels(before[(task_id, trial)], task_id, trial):
+            raise ValueError(f"reports differ in dimensions for {task_id} trial {trial}")
+        if labels != task_labels.setdefault(task_id, labels):
+            raise ValueError(f"dimensions differ between trials for {task_id}")
+        for name in labels & floors.keys():
+            buckets[name].append(run["passed"])
     if floors:
-        # Read the same paired trials used by the aggregate gate, not a summary
-        # supplied by either adapter. One trial may contribute to multiple dimensions.
-        buckets: dict[str, list[bool]] = {name: [] for name in floors}
-        task_labels: dict[str, set[str]] = {}
-        for (task_id, trial), run in after.items():
-            labels = _dimension_labels(run, task_id, trial)
-            if labels != _dimension_labels(before[(task_id, trial)], task_id, trial):
-                raise ValueError(f"reports differ in dimensions for {task_id} trial {trial}")
-            if labels != task_labels.setdefault(task_id, labels):
-                raise ValueError(f"dimensions differ between trials for {task_id}")
-            for name in labels & floors.keys():
-                buckets[name].append(run["passed"])
         for name, minimum in sorted(floors.items()):
             outcomes = buckets[name]
             if not outcomes:

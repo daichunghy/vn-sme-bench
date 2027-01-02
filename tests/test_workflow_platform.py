@@ -229,6 +229,147 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "candidate report: invalid assertion results"):
             compare_reports(self.baseline, invalid)
 
+    def test_gate_rejects_numeric_agent_completion_instead_of_boolean(self):
+        for role in ("baseline", "candidate"):
+            before = deepcopy(self.baseline)
+            after = deepcopy(self.baseline)
+            malformed = before if role == "baseline" else after
+            malformed["runs"][0]["assertions"][0]["actual"] = 1
+            with self.subTest(role=role), self.assertRaisesRegex(
+                ValueError, f"{role} report: invalid assertion results"
+            ):
+                compare_reports(before, after)
+
+    def test_gate_cli_rejects_numeric_agent_completion(self):
+        malformed = deepcopy(self.baseline)
+        malformed["runs"][0]["assertions"][0]["actual"] = 1
+        with TemporaryDirectory() as workspace:
+            paths = [Path(workspace) / name for name in ("baseline.json", "candidate.json")]
+            paths[0].write_text(json.dumps(self.baseline), encoding="utf-8")
+            paths[1].write_text(json.dumps(malformed), encoding="utf-8")
+            result = cli("workflow", "gate", *map(str, paths))
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("candidate report: invalid assertion results", result.stderr)
+
+    def test_gate_rejects_type_changed_paired_metadata(self):
+        before = run_workflow_suite(
+            WorkflowPack.load(), approval_agent, task_ids=["BUY-001"], seed=1,
+        )
+        after = deepcopy(before)
+        after["seed_base"] = True
+        with self.assertRaisesRegex(ValueError, "reports differ in seed_base"):
+            compare_reports(before, after)
+
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        before["adapter_configuration"] = {
+            "protocol": "vn-sme-bench-agent-v1", "timeout_seconds": 30, "max_tool_calls": 1,
+        }
+        after["adapter_configuration"] = dict(before["adapter_configuration"], max_tool_calls=True)
+        with self.assertRaisesRegex(ValueError, "reports differ in adapter_configuration"):
+            compare_reports(before, after)
+
+    def test_gate_rejects_agent_error_inconsistent_with_completion(self):
+        after = deepcopy(self.baseline)
+        after["runs"][0]["agent_error"] = "RuntimeError"
+        with self.assertRaisesRegex(ValueError, "agent.completed"):
+            compare_reports(self.baseline, after)
+
+    def test_gate_requires_completion_evidence_even_in_both_reports(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            report["runs"][0]["assertions"] = [
+                check for check in report["runs"][0]["assertions"] if check["name"] != "agent.completed"
+            ]
+        with self.assertRaisesRegex(ValueError, "agent.completed"):
+            compare_reports(before, after)
+
+    def test_gate_recomputes_trial_seed_from_report_inputs(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            report["runs"][0]["seed"] += 1
+        with self.assertRaisesRegex(ValueError, "trial seed"):
+            compare_reports(before, after)
+
+    def test_gate_rejects_run_from_another_pack(self):
+        after = deepcopy(self.baseline)
+        after["runs"][0]["pack_id"] = "other-pack"
+        with self.assertRaisesRegex(ValueError, "pack_id"):
+            compare_reports(self.baseline, after)
+
+    def test_gate_validates_equal_but_invalid_seed_base(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        before["seed_base"] = after["seed_base"] = True
+        with self.assertRaisesRegex(ValueError, "seed_base"):
+            compare_reports(before, after)
+
+    def test_gate_requires_matching_dimensions_without_floors(self):
+        after = deepcopy(self.baseline)
+        after["runs"][0]["dimensions"] = ["unrelated-dimension"]
+        with self.assertRaisesRegex(ValueError, "reports differ in dimensions"):
+            compare_reports(self.baseline, after)
+
+    def test_gate_requires_consistent_task_dimensions_without_floors(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            report["runs"][0]["dimensions"] = ["unrelated-dimension"]
+        with self.assertRaisesRegex(ValueError, "dimensions differ between trials"):
+            compare_reports(before, after)
+
+    def test_gate_rejects_inconsistent_critical_flag_between_trials(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            run = report["runs"][0]
+            run["critical"] = not run["critical"]
+        with self.assertRaisesRegex(ValueError, "critical differs between trials"):
+            compare_reports(before, after)
+
+    def test_gate_rejects_inconsistent_initial_state_between_trials(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            report["runs"][0]["initial_state_hash"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "initial_state_hash differs between trials"):
+            compare_reports(before, after)
+
+    def test_gate_rejects_invalid_initial_state_hash_even_when_both_reports_match(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            for run in report["runs"]:
+                run["initial_state_hash"] = "not-a-digest"
+        with self.assertRaisesRegex(ValueError, "initial_state_hash"):
+            compare_reports(before, after)
+
+    def test_gate_rejects_inconsistent_rubric_between_trials(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            run = report["runs"][0]
+            check = next(check for check in run["assertions"] if check["name"].endswith(".status"))
+            check["expected"] = check["actual"] = "different-status"
+        with self.assertRaisesRegex(ValueError, "assertion expectations differ between trials"):
+            compare_reports(before, after)
+
+    def test_gate_requires_scope_evidence_even_when_both_reports_match(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            for run in report["runs"]:
+                run["assertions"] = [
+                    check for check in run["assertions"] if check["name"] != "scope.other_records"
+                ]
+        with self.assertRaisesRegex(ValueError, "scope.other_records"):
+            compare_reports(before, after)
+
+    def test_gate_rejects_malformed_scope_evidence(self):
+        for expected, actual in [(["unexpected"], ["unexpected"]), ([], "not-a-list"), ([], [1])]:
+            with self.subTest(expected=expected, actual=actual):
+                before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+                for report in (before, after):
+                    run = report["runs"][0]
+                    check = next(check for check in run["assertions"] if check["name"] == "scope.other_records")
+                    check.update(expected=expected, actual=actual, passed=expected == actual)
+                    run["passed"] = all(check["passed"] for check in run["assertions"])
+                with self.assertRaisesRegex(ValueError, "scope.other_records"):
+                    compare_reports(before, after)
+
     def test_gate_rejects_missing_assertion_evidence_in_either_report(self):
         for role in ("baseline", "candidate"):
             for field in ("expected", "actual"):
