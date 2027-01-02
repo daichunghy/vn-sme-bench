@@ -32,25 +32,8 @@ jobs:
 
       - name: Build wheel
         run: python -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
-      - name: Verify packaged task resources
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          from zipfile import ZipFile
-          wheel = next(Path("dist").glob("*.whl"))
-          with ZipFile(wheel) as archive:
-              names = set(archive.namelist())
-          required = {
-              "vn_sme_bench/packs/vn-retail-v1/profile.json",
-              "vn_sme_bench/packs/vn-retail-v1/tasks/payment-reconciliation.json",
-              "vn_sme_bench/packs/vn-retail-v1/policies/payment-reconciliation-v1.json",
-              "vn_sme_bench/workflow/pack.schema.json",
-              "vn_sme_bench/workflow/vn-procurement-v1.json",
-          }
-          missing = required - names
-          if missing:
-              raise SystemExit(f"Missing packaged resources: {sorted(missing)}")
-          PY
+      - name: Verify packaged task resources and license
+        run: python scripts/check-wheel.py dist/*.whl
 
       - name: Run the external agent against the installed wheel
         run: |
