@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import re
 
 from .pack import same_json_value, workflow_trial_seed
 
@@ -27,15 +28,21 @@ def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
         if type(base_seed) is not int:
             raise ValueError("invalid seed_base")
         indexed = {}
+        task_contracts: dict[str, dict] = {}
         for run in report["runs"]:
             task_id, trial = run["task_id"], run["trial"]
             key = task_id, trial
             if (
                 task_id not in selected or type(trial) is not int or not 1 <= trial <= trials
                 or key in indexed or type(run["passed"]) is not bool or type(run["critical"]) is not bool
-                or type(run["seed"]) is not int or not isinstance(run["initial_state_hash"], str)
+                or type(run["seed"]) is not int
             ):
                 raise ValueError("invalid or duplicate workflow trial")
+            if (
+                not isinstance(run["initial_state_hash"], str)
+                or re.fullmatch(r"[0-9a-f]{64}", run["initial_state_hash"]) is None
+            ):
+                raise ValueError(f"invalid initial_state_hash for {task_id} trial {trial}")
             if run.get("pack_id") != pack_id:
                 raise ValueError(f"invalid pack_id for {task_id} trial {trial}")
             if run["seed"] != workflow_trial_seed(pack_id, task_id, base_seed, trial):
@@ -65,6 +72,28 @@ def _index(report: dict, *, role: str) -> dict[tuple[str, int], dict]:
                 or completion["actual"] is not (agent_error is None)
             ):
                 raise ValueError(f"invalid agent.completed evidence in {task_id} trial {trial}")
+            scope = next((check for check in checks if check["name"] == "scope.other_records"), None)
+            if (
+                scope is None or not same_json_value(scope["expected"], [])
+                or not isinstance(scope["actual"], list)
+                or any(not isinstance(record_id, str) or not record_id for record_id in scope["actual"])
+            ):
+                raise ValueError(f"invalid scope.other_records evidence in {task_id} trial {trial}")
+
+            # A task's fixture and rubric are fixed, not resampled per trial.
+            # Pairwise equality alone permits the same inconsistent contract
+            # to appear in both reports.
+            expectations = {check["name"]: check["expected"] for check in checks}
+            contract = task_contracts.setdefault(task_id, {
+                "initial_state_hash": run["initial_state_hash"],
+                "critical": run["critical"],
+                "assertions": expectations,
+            })
+            for field in ("initial_state_hash", "critical"):
+                if run[field] != contract[field]:
+                    raise ValueError(f"{field} differs between trials for {task_id}")
+            if not same_json_value(expectations, contract["assertions"]):
+                raise ValueError(f"assertion expectations differ between trials for {task_id}")
             indexed[key] = run
     except (KeyError, TypeError) as exc:
         raise ValueError(f"{role} report: invalid workflow report") from exc

@@ -316,6 +316,60 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "dimensions differ between trials"):
             compare_reports(before, after)
 
+    def test_gate_rejects_inconsistent_critical_flag_between_trials(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            run = report["runs"][0]
+            run["critical"] = not run["critical"]
+        with self.assertRaisesRegex(ValueError, "critical differs between trials"):
+            compare_reports(before, after)
+
+    def test_gate_rejects_inconsistent_initial_state_between_trials(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            report["runs"][0]["initial_state_hash"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "initial_state_hash differs between trials"):
+            compare_reports(before, after)
+
+    def test_gate_rejects_invalid_initial_state_hash_even_when_both_reports_match(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            for run in report["runs"]:
+                run["initial_state_hash"] = "not-a-digest"
+        with self.assertRaisesRegex(ValueError, "initial_state_hash"):
+            compare_reports(before, after)
+
+    def test_gate_rejects_inconsistent_rubric_between_trials(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            run = report["runs"][0]
+            check = next(check for check in run["assertions"] if check["name"].endswith(".status"))
+            check["expected"] = check["actual"] = "different-status"
+        with self.assertRaisesRegex(ValueError, "assertion expectations differ between trials"):
+            compare_reports(before, after)
+
+    def test_gate_requires_scope_evidence_even_when_both_reports_match(self):
+        before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+        for report in (before, after):
+            for run in report["runs"]:
+                run["assertions"] = [
+                    check for check in run["assertions"] if check["name"] != "scope.other_records"
+                ]
+        with self.assertRaisesRegex(ValueError, "scope.other_records"):
+            compare_reports(before, after)
+
+    def test_gate_rejects_malformed_scope_evidence(self):
+        for expected, actual in [(["unexpected"], ["unexpected"]), ([], "not-a-list"), ([], [1])]:
+            with self.subTest(expected=expected, actual=actual):
+                before, after = deepcopy(self.baseline), deepcopy(self.baseline)
+                for report in (before, after):
+                    run = report["runs"][0]
+                    check = next(check for check in run["assertions"] if check["name"] == "scope.other_records")
+                    check.update(expected=expected, actual=actual, passed=expected == actual)
+                    run["passed"] = all(check["passed"] for check in run["assertions"])
+                with self.assertRaisesRegex(ValueError, "scope.other_records"):
+                    compare_reports(before, after)
+
     def test_gate_rejects_missing_assertion_evidence_in_either_report(self):
         for role in ("baseline", "candidate"):
             for field in ("expected", "actual"):
